@@ -56,7 +56,10 @@ claude-starter/
 │   │   ├── CLAUDE.stack.md
 │   │   ├── settings.stack.json
 │   │   ├── review-scope.txt      # 注入 REVIEW.md 的 review-scope
+│   │   ├── codeowners.txt        # 接在 .github/CODEOWNERS 之後的技術棧專屬路徑
 │   │   ├── gitignore             # 技術棧專屬忽略規則
+│   │   ├── scripts/check.sh      # Quality Gate 唯一入口 → 專案根目錄 scripts/（佔位：回報 BLOCKED）
+│   │   ├── github/workflows/ci.yml  # → .github/workflows/ci.yml，每個 PR 跑 check.sh
 │   │   └── hooks/
 │   └── python-fastapi/           # Python 3.12 + FastAPI + PostgreSQL
 │       ├── CLAUDE.stack.md
@@ -155,7 +158,7 @@ py -3 scripts/install_user.py diff --workspace <Workspace 路徑>  # 一併比�
 2. 組合 `CLAUDE.md`：`CLAUDE.stack.md` 中與 `CLAUDE.base.md` 同名的 `##` 段落（「環境與指令」「目錄」）取代 base 的佔位內容，其他段落（「技術棧規則」）插入 `@@STACK@@` 位置
 3. 組合 `REVIEW.md`：用 `stacks/<stack>/review-scope.txt` 取代 `review-scope` 區塊（沒有就用 core 的通用預設）
 4. 合併 `core/.claude/settings.json` 與 `stacks/<stack>/settings.stack.json`（權限清單去重、hooks 依事件合併），再合併進既有 `.claude/settings.json`（保留既有設定，舊格式的 hook 指令會被替換；既有檔案不是合法 JSON 時不寫入任何檔案並以 exit 1 結束）
-5. 複製 stack 的 `hooks/`、`skills/`、`agents/`、`rules/`（若有）到 `.claude/`；`notify.py`、`session_start.py` 只在指定 `--with-*` 時複製
+5. 複製 stack 的 `hooks/`、`skills/`、`agents/`、`rules/`（若有）到 `.claude/`，`scripts/` 到專案根目錄（`*.sh` 設為可執行）、`github/` 到 `.github/`；`.github/CODEOWNERS` 由 core 版本接上 stack 的 `codeowners.txt`；`notify.py`、`session_start.py` 只在指定 `--with-*` 時複製
 6. 合併 `core/.gitignore` 與 `stacks/<stack>/gitignore`，只追加目標專案缺少的規則
 7. hooks 指令一律透過 `.claude/hooks/run_hook.sh` 啟動，由它在執行時尋找 Python 3，產生的 `settings.json` 與平台無關（見 `core/.claude/hooks/README.md`「啟動器」）
 
@@ -170,7 +173,8 @@ py -3 scripts/install_user.py diff --workspace <Workspace 路徑>  # 一併比�
   - 安裝 Claude GitHub App 並在 repo secrets 設定 `CLAUDE_CODE_OAUTH_TOKEN`：執行 `/install-github-app`（不要選它提議的 review workflow），或手動安裝 https://github.com/apps/claude 再用 `claude setup-token` 產生 token；只設 secret 沒裝 App 會出現 401
   - `REVIEW.md` 要合併進 main 後才生效（規則讀 base 分支）
   - 每個 PR 自動跑最多 3 輪；要再跑一輪時移除後重新加上 `claude-review` label
-  - 要擋合併：在 branch protection 把 `summary` 設為 required check（有檔案沒審完時會失敗）
+  - 要擋合併：依 `docs/guides/ai-coding-guidelines.md`「CI 與分支規則」設定 branch ruleset，required checks 為 `check`（`ci.yml`）與 `summary`（有檔案沒審完時會失敗）
+- [ ] 把 `.github/CODEOWNERS` 的 `@<owner>` 換成實際帳號，並在 ruleset 勾選 Require review from Code Owners
   - 改了 workflow 的 PR 本身不會被 review，改 workflow 要單獨開 PR
 - [ ] 視需要在 `.mcp.json` 加入 MCP 伺服器（GitHub、PostgreSQL…）
 - [ ] 第一次使用時執行 `/hooks` 確認 hooks 已載入
@@ -193,11 +197,12 @@ py -3 scripts/install_user.py diff --workspace <Workspace 路徑>  # 一併比�
 1. `cp -r stacks/_template stacks/<new-stack>`
 2. 填寫 `CLAUDE.stack.md` 的「環境與指令」「目錄」「技術棧規則」（標題要與 base 一致才會取代佔位）
 3. 在 `settings.stack.json` 加入該技術棧的 `permissions.allow` 與 hooks
-4. 在 `gitignore` 列出該技術棧的產物與快取；在 `review-scope.txt` 設定核心程式目錄與 lockfile
-5. 在 `hooks/` 放格式化等腳本（參考 `python-fastapi/hooks/ruff_format.py`）
-6. 需要時加入 `skills/`、`agents/`、`rules/`（路徑範圍規則，frontmatter 寫 `paths`）子資料夾，`claude-starter` 會自動複製到 `.claude/` 下
-7. 本機測試：`python3 init.py <new-stack> <暫存資料夾>`（直接讀 repo 內的模板，不用重新安裝）
-8. 合併進 main 後，各台電腦執行 `uv tool upgrade claude-starter` 取得新模板；要發布固定版本時，更新 `src/claude_starter/__init__.py` 的 `__version__` 並打 git tag
+4. 在 `gitignore` 列出該技術棧的產物與快取；在 `review-scope.txt` 設定核心程式目錄與 lockfile；在 `codeowners.txt` 列出影響檢查或依賴的設定檔
+5. 填寫 `scripts/check.sh`（Quality Gate 唯一入口，Stop hook、verifier、CI 共用）與 `github/workflows/ci.yml` 的環境設定步驟
+6. 在 `hooks/` 放格式化等腳本（參考 `python-fastapi/hooks/ruff_format.py`）
+7. 需要時加入 `skills/`、`agents/`、`rules/`（路徑範圍規則，frontmatter 寫 `paths`）子資料夾，`claude-starter` 會自動複製到 `.claude/` 下
+8. 本機測試：`python3 init.py <new-stack> <暫存資料夾>`（直接讀 repo 內的模板，不用重新安裝）
+9. 合併進 main 後，各台電腦執行 `uv tool upgrade claude-starter` 取得新模板；要發布固定版本時，更新 `src/claude_starter/__init__.py` 的 `__version__` 並打 git tag
 
 ## 升級既有專案
 

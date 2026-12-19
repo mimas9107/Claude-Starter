@@ -237,3 +237,20 @@ def test_enforcement_files_denied():
     deny = settings["permissions"]["deny"]
     for rule in ENFORCEMENT_DENY:
         assert rule in deny, rule
+
+
+def test_codeowners_covers_enforcement_layer():
+    text = (REPO / "core" / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
+    paths = [line.split()[0] for line in text.splitlines() if line and not line.startswith("#")]
+    for required in ("/.github/", "/.claude/", "/scripts/check.sh", "/tests/acceptance/"):
+        assert required in paths, required
+    assert all(
+        line.split()[1] == "@<owner>" for line in text.splitlines() if line and line[0] == "/"
+    )
+
+
+@pytest.mark.parametrize("stack", STACK_DIRS, ids=lambda p: p.name)
+def test_stack_codeowners(stack):
+    text = (stack / "codeowners.txt").read_text(encoding="utf-8")
+    rules = [line for line in text.splitlines() if line.strip() and not line.startswith("#")]
+    assert all(line.startswith("/") and line.split()[1] == "@<owner>" for line in rules), rules

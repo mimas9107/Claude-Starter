@@ -16,6 +16,9 @@ REAL_FILES = [
     ".claude/hooks/ruff_format.py",
     ".claude/hooks/stop_check.py",
     "scripts/check.sh",
+    ".github/workflows/ci.yml",
+    ".github/workflows/claude-code-review.yml",
+    ".github/CODEOWNERS",
     ".claude/settings.local.json.example",
     ".claude/skills/plan-feature/SKILL.md",
     ".claude/skills/progress/SKILL.md",
@@ -177,6 +180,21 @@ def test_stack_scripts_not_overwritten(fake_templates, tmp_path):
     assert (target / "scripts" / "check.sh").read_text(encoding="utf-8") == "custom\n"
     assert cli.main(["--target", str(target), "--force"]) == 0
     assert (target / "scripts" / "check.sh").read_text(encoding="utf-8") == "#!/bin/sh\nexit 0\n"
+
+
+def test_codeowners_composed(real_target):
+    text = (real_target / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
+    core = (REPO / "core" / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
+    assert text.startswith(core)
+    assert text.rstrip().endswith("/pyproject.toml      @<owner>")
+    assert "接在 core" not in text  # stack 檔的註解不複製
+
+
+def test_codeowners_without_stack_file(fake_templates, tmp_path):
+    write(fake_templates / "core" / ".github" / "CODEOWNERS", "/.claude/ @<owner>\n")
+    target = tmp_path / "proj"
+    assert cli.main(["--target", str(target)]) == 0
+    assert (target / ".github" / "CODEOWNERS").read_text(encoding="utf-8") == "/.claude/ @<owner>\n"
 
 
 def test_launcher_files_copied(real_target):

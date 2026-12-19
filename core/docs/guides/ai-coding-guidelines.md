@@ -58,6 +58,20 @@
 - <專案特有的同步對照>
 - PR review 規則：更新根目錄 `REVIEW.md`；只放 review 專用規則，專案慣例留在 `CLAUDE.md`。
 
+### CI 與分支規則
+
+`.github/workflows/ci.yml` 對每個 PR 與 main 執行 `sh scripts/check.sh`（job 名稱 `check`）；它是所有執行位置（本機、雲端 session、Project thread）共同的最後防線。`.github/CODEOWNERS` 讓強制層檔案（`.github/`、`.claude/`、`scripts/check.sh`、`tests/acceptance/` 等）的變更需要 code owner 核准，先把 `@<owner>` 換成實際帳號。
+
+在 GitHub 的 **Settings → Rules → Rulesets** 為預設分支建立 branch ruleset，勾選：
+1. Require a pull request before merging，並勾 Require review from Code Owners
+2. Require status checks to pass：`check`，以及 PR review 的 `summary`
+3. Require branches to be up to date before merging；Dismiss stale pull request approvals when new commits are pushed
+4. Require conversation resolution before merging（審查留言本身不會擋合併）
+5. Block force pushes、Restrict deletions；bypass list 保持空白
+6. 部署金鑰放進只允許預設分支使用的 GitHub environment，不放 repo secrets
+
+私有 repo 的 rulesets 需要 GitHub 付費方案（Pro、Team 或以上）；公開 repo 免費。
+
 ### PR 自動 review
 
 啟用步驟（每個 repo 做一次）：

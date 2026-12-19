@@ -1,0 +1,2 @@
+# 接在 core/.github/CODEOWNERS 之後：此技術棧中改變檢查或依賴行為的檔案（例如 lint / 測試設定）
+# /<設定檔>          @<owner>

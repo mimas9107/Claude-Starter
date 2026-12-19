@@ -1,0 +1,24 @@
+# Quality Gate：每個 PR 與 main 都跑 scripts/check.sh（與 Stop hook、verifier 同一個入口）。
+# - 不加 paths / if 條件：被略過的 job 會算成通過，required check 就失去作用
+# - 不放任何部署機密；job 名稱固定為 check，分支規則依名稱要求它
+# - actions 釘選 commit SHA（註解為對應版本），升級時一併更新
+# - 需要資料庫的整合測試：在 check job 加 services: postgres，並以 env 提供測試帳號的連線字串
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --group dev
+      - run: sh scripts/check.sh

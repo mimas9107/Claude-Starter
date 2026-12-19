@@ -1,0 +1,22 @@
+# Quality Gate：每個 PR 與 main 都跑 scripts/check.sh（與 Stop hook、verifier 同一個入口）。
+# 在 checkout 與 check.sh 之間加入此技術棧的環境設定（安裝語言工具與依賴），參考 python-fastapi。
+# - 不加 paths / if 條件：被略過的 job 會算成通過，required check 就失去作用
+# - 不放任何部署機密；job 名稱固定為 check，分支規則依名稱要求它
+# - actions 釘選 commit SHA（註解為對應版本）
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sh scripts/check.sh

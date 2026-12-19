@@ -37,7 +37,7 @@
 
 1. Repository → **Settings → Rules → Rulesets → New ruleset → New branch ruleset**
 2. Enforcement status 設為 **Active**；Target branches 加入 **Include default branch**
-3. 勾選 **Restrict deletions**、**Require a pull request before merging**、**Block force pushes**
+3. 依 `docs/guides/ai-coding-guidelines.md`「CI 與分支規則」勾選：Require a pull request（含 Code Owners 審核）、required checks `check` 與 `summary`、Block force pushes、Restrict deletions 等
 4. Bypass list 保持空白（或只放需要緊急處理的維護者）
 
 限制：私有 repo 的 rulesets / branch protection 需要 GitHub 付費方案（Pro、Team 或以上）；公開 repo 免費。
