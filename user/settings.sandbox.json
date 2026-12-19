@@ -1,0 +1,22 @@
+{
+  "_comment": "OS 沙箱設定：install_user.py 只在 macOS / Linux（含 WSL2）合併進 ~/.claude/settings.json；原生 Windows 沒有沙箱，failIfUnavailable 會讓 Claude Code 無法啟動，所以不寫入。--no-sandbox 可略過。純量值以本檔為準，清單取聯集。credentials.envVars 請補上你從 shell 匯出的 token 名稱。filesystem.allowWrite 放 uv 的快取（沙箱預設只能寫入工作目錄與 temp）。",
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": false,
+    "allowUnsandboxedCommands": false,
+    "failIfUnavailable": true,
+    "filesystem": {
+      "allowWrite": ["~/.cache/uv"]
+    },
+    "network": {
+      "allowedDomains": ["pypi.org", "files.pythonhosted.org", "github.com", "api.github.com"]
+    },
+    "credentials": {
+      "envVars": [
+        { "name": "GH_TOKEN", "mode": "deny" },
+        { "name": "GITHUB_TOKEN", "mode": "deny" },
+        { "name": "ANTHROPIC_API_KEY", "mode": "deny" }
+      ]
+    }
+  }
+}

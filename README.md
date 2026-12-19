@@ -72,9 +72,10 @@ claude-starter/
 ├── user/                         # 全域層的唯一來源，用 scripts/install_user.py 部署
 │   ├── CLAUDE.md                 # 個人全域偏好 → ~/.claude/CLAUDE.md
 │   ├── settings.json             # 全域機密 deny、autoMode 規則 + guard hook（合併進 ~/.claude/settings.json）
+│   ├── settings.sandbox.json     # OS 沙箱設定（只在 macOS / Linux 合併；--no-sandbox 略過）
 │   ├── hooks/
 │   │   ├── guard_secrets.py      # 全域機密保護（檔案工具與 Bash / PowerShell 指令），不依賴 sh
-│   │   └── check_env.py          # SessionStart：專案需要 sh 卻找不到時警告
+│   │   └── check_env.py          # SessionStart：找不到 sh、沙箱缺 bwrap / socat、SSH remote 時警告
 │   └── workspace/                # Workspace 資料夾層（Work、Sandbox、Notes、Data），--workspace 時部署；不進 git，只留在本機
 ├── scripts/
 │   ├── verify.py                 # Quality Gate 唯一入口

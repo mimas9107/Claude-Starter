@@ -1,7 +1,7 @@
 ## 環境與指令
 - Python 3.12 + FastAPI + SQLAlchemy 2.0 (async) + PostgreSQL 16 + Alembic，套件管理使用 uv
 - 安裝：`uv sync`
-- 執行：`uv run fastapi dev app/main.py`（本地 DB：`docker compose up -d db`）
+- 執行：`uv run fastapi dev app/main.py`（本地 DB：session 開始前由使用者在終端執行 `docker compose up -d db`；OS 沙箱中 docker 通常無法執行，不要把它排除到沙箱外）
 - Migration：產生 `uv run alembic revision --autogenerate -m "<描述>"`，套用 `uv run alembic upgrade head`
 
 ## Quality Gate

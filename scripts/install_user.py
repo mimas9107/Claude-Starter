@@ -9,6 +9,7 @@
     user/CLAUDE.md        → <claude_home>/CLAUDE.md
     user/hooks/*.py       → <claude_home>/hooks/
     user/settings.json    → <claude_home>/settings.json（合併，不覆寫）
+    user/settings.sandbox.json → 同上（只在 macOS / Linux；--no-sandbox 略過）
     user/workspace/**     → <workspace>/**（只有指定 --workspace 時）
 
 settings.json 只合併三件事：permissions.deny（聯集）、autoMode 的 environment / allow / soft_deny /
@@ -40,6 +41,8 @@ WORKSPACE_SRC = USER / "workspace"
 MANAGED_SCRIPTS = ("guard_secrets.py", "check_env.py")
 AUTO_MODE_LISTS = ("environment", "allow", "soft_deny", "hard_deny")
 DEFAULTS = "$defaults"
+SANDBOX_FILE = USER / "settings.sandbox.json"
+SANDBOX_PLATFORMS = ("darwin", "linux")
 
 
 def claude_home() -> Path:
@@ -90,6 +93,36 @@ def merge_auto_mode(result: dict, managed: dict):
             auto.setdefault(key, value)
 
 
+def sandbox_supported(platform=None) -> bool:
+    """原生 Windows 沒有沙箱；macOS 用 Seatbelt，Linux / WSL2 用 bubblewrap。"""
+    return (platform or sys.platform).startswith(SANDBOX_PLATFORMS)
+
+
+def _merge_deep(current: dict, managed: dict):
+    """純量以 managed 為準；清單取聯集（既有項目在前）；dict 遞迴；current 其他鍵保留。"""
+    for key, value in managed.items():
+        if isinstance(value, dict):
+            if not isinstance(current.get(key), dict):
+                current[key] = {}
+            _merge_deep(current[key], value)
+        elif isinstance(value, list):
+            existing = current.get(key) if isinstance(current.get(key), list) else []
+            current[key] = existing + [v for v in value if v not in existing]
+        else:
+            current[key] = value
+
+
+def merge_sandbox(result: dict, managed: dict):
+    if managed:
+        _merge_deep(result, {"sandbox": managed})
+
+
+def sandbox_dirs(managed: dict):
+    """沙箱 allowWrite 中位於家目錄的資料夾；Linux / WSL2 上資料夾不存在時寫入會失敗，需先建立。"""
+    paths = (managed.get("filesystem") or {}).get("allowWrite") or []
+    return [Path(p).expanduser() for p in paths if p.startswith("~/")]
+
+
 def merge_user_settings(current: dict, managed: dict) -> dict:
     """把 managed（已 render 的 user/settings.json）合併進 current；不動其他鍵。"""
     result = json.loads(json.dumps(current))
@@ -100,6 +133,7 @@ def merge_user_settings(current: dict, managed: dict) -> dict:
     for event, entries in managed.get("hooks", {}).items():
         kept = [e for e in hooks.get(event, []) if not _is_managed(e)]
         hooks[event] = kept + json.loads(json.dumps(entries))
+    merge_sandbox(result, managed.get("sandbox") or {})
     return result
 
 
@@ -111,7 +145,11 @@ def _read(path: Path):
     return path.read_text(encoding="utf-8") if path.is_file() else None
 
 
-def planned_changes(python: str, home: Path, workspace=None):
+def load_sandbox() -> dict:
+    return json.loads(SANDBOX_FILE.read_text(encoding="utf-8")).get("sandbox") or {}
+
+
+def planned_changes(python: str, home: Path, workspace=None, sandbox=False):
     """回傳 [(目標路徑, 新內容 bytes 或 None 表示建立資料夾, 舊內容 str 或 None)]，只含有差異者。"""
     changes = []
 
@@ -126,6 +164,11 @@ def planned_changes(python: str, home: Path, workspace=None):
 
     managed = json.loads(render((USER / "settings.json").read_text(encoding="utf-8"), python, home))
     managed.pop("_comment", None)
+    if sandbox:
+        managed["sandbox"] = load_sandbox()
+        for folder in sandbox_dirs(managed["sandbox"]):
+            if not folder.is_dir():
+                changes.append((folder, None, None))
     current_text = _read(home / "settings.json")
     current = json.loads(current_text) if current_text else {}
     merged = merge_user_settings(current, managed)
@@ -200,10 +243,10 @@ def install(changes, home: Path, assume_yes: bool, stamp: str):
     return written, backup
 
 
-def write_state(home: Path, python: str, workspace):
+def write_state(home: Path, python: str, workspace, sandbox=False):
     path = home / STATE_FILE
     state = json.loads(_read(path) or "{}")
-    state.update({"repo": posix(REPO), "python": posix(python)})
+    state.update({"repo": posix(REPO), "python": posix(python), "sandbox": sandbox})
     if workspace is not None:
         state["workspace"] = posix(Path(workspace).resolve())
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -225,10 +268,9 @@ def drift(home=None):
     workspace = state.get("workspace")
     if workspace and not Path(workspace).is_dir():
         workspace = None
-    return [
-        posix(t)
-        for t, _, _ in planned_changes(state.get("python", default_python()), home, workspace)
-    ]
+    sandbox = state.get("sandbox", sandbox_supported())
+    python = state.get("python", default_python())
+    return [posix(t) for t, _, _ in planned_changes(python, home, workspace, sandbox)]
 
 
 def use_utf8_stdio():
@@ -247,6 +289,9 @@ def main(argv=None) -> int:
     parser.add_argument("--claude-home", help="預設 CLAUDE_CONFIG_DIR 或 ~/.claude")
     parser.add_argument("--python", help="hook 使用的 Python 絕對路徑（預設為執行本腳本的直譯器）")
     parser.add_argument("--yes", action="store_true", help="不逐一詢問（仍會顯示 diff 並備份）")
+    parser.add_argument(
+        "--no-sandbox", action="store_true", help="不合併 settings.sandbox.json（OS 沙箱設定）"
+    )
     args = parser.parse_args(argv)
 
     home = Path(args.claude_home).expanduser() if args.claude_home else claude_home()
@@ -260,14 +305,17 @@ def main(argv=None) -> int:
         print(f"找不到 workspace 資料夾：{workspace}", file=sys.stderr)
         return 1
 
+    sandbox = not args.no_sandbox and sandbox_supported()
     print(f"claude_home：{home}\nPython：{posix(python)}")
+    if not args.no_sandbox and not sandbox:
+        print("原生 Windows 無沙箱，略過 settings.sandbox.json；需要隔離時建議改用 WSL2")
     if workspace:
         print(f"workspace：{Path(workspace).resolve()}")
-    changes = planned_changes(python, home, workspace)
+    changes = planned_changes(python, home, workspace, sandbox)
     if not changes:
         print("沒有差異。")
         if args.action == "install":
-            write_state(home, python, workspace)
+            write_state(home, python, workspace, sandbox)
         return 0
 
     if args.action == "diff":
@@ -279,7 +327,7 @@ def main(argv=None) -> int:
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     written, backup = install(changes, home, args.yes, stamp)
     if written:
-        write_state(home, python, workspace)
+        write_state(home, python, workspace, sandbox)
     print(f"\n已寫入 {len(written)} 項。")
     if backup.is_dir():
         print(f"備份：{backup}")
