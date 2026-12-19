@@ -6,12 +6,12 @@
 
 ## Quality Gate
 - Format check：`uv run ruff format --check app tests`
-- Lint：`uv run ruff check app tests`（只檢查，不修改）
+- Lint：`uv run ruff check app tests --extend-select T20`（只檢查，不修改；T20 禁止 `print`，改用 logging）
 - Lint 自動修正：`uv run ruff check --fix app tests && uv run ruff format app tests`（會修改程式碼，只在使用者同意或明確的修正流程中執行）
 - 型別：`uv run mypy app`
 - 單元測試：`uv run pytest -x -q`（單一：`uv run pytest tests/path/test_x.py -q`）
 - 整合測試：`docker compose up -d db` 後 `uv run pytest -q`（使用獨立 test DB，見 `tests/conftest.py`）
-- 完整驗證：`sh scripts/check.sh`（依序 `uv run ruff format --check app tests`、`uv run ruff check app tests`、`uv run mypy app`、`uv run pytest -q`）
+- 完整驗證：`sh scripts/check.sh`（依序 `uv run ruff format --check app tests`、`uv run ruff check app tests --extend-select T20`、`uv run mypy app`、`uv run pytest -q`）
 - ruff 只檢查 `app tests`；`.claude/`、`.github/` 由 claude-starter 管理，不套用專案的 ruff 設定（若以專案的 target version 改寫，hooks 可能在較舊的 python3 上無法執行）
 - ruff、mypy、pytest 須在專案 dev 依賴中；`uv run` 找不到工具時回報 BLOCKED，建議 `uv add --dev <tool>`（新增依賴依「核心規則」）
 

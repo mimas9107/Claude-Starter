@@ -4,6 +4,6 @@
 set -eu
 cd "$(dirname "$0")/.."
 uv run ruff format --check app tests
-uv run ruff check app tests
+uv run ruff check app tests --extend-select T20
 uv run mypy app
 uv run pytest -q

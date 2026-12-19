@@ -47,7 +47,7 @@
 - 不讀取、不修改 `.env`、`.env.*`、`*.pem`、`*.key`、`secrets/`、`~/.ssh`、`~/.aws` 等機密（`.env.example`、`.env.sample`、`.env.template` 例外：可讀寫，新增設定項時同步更新，只放佔位值）
 - 未經詢問不新增或升級依賴，不手動編輯 lockfile
 - 預設不啟用 MCP；需要時參考 `docs/integrations/mcp/`，只使用 readonly 範例，憑證放在環境變數，不要寫進 `.mcp.json`
-- 用 logging 不用 print；不加多餘註解與沒被要求的功能
+- 不加多餘註解與沒被要求的功能
 
 ## Git
 - 分支 `feat/`、`fix/`、`chore/<主題>`；不可直接 push 到 main，一律開 PR
@@ -58,7 +58,7 @@
 
 ## 工作方式
 - 檢查指令以「Quality Gate」為唯一來源；缺少工具或指令仍是佔位時回報 BLOCKED，不可略過或視為通過
-- 完成前交給 verifier subagent 執行 Quality Gate；Status 為 PASS 才算完成，FAIL 時修正後重新驗證；依 `docs/guides/ai-coding-guidelines.md` §7 格式回報
+- `scripts/check.sh` 通過才算完成（Stop hook 與 CI 會檢查）；宣稱完成前交給 verifier subagent 執行 Quality Gate 並回報證據，Status 為 PASS 才算完成，FAIL 時修正後重新驗證；依 `docs/guides/ai-coding-guidelines.md` §7 格式回報
 - 長任務開始時讀 `docs/progress.md`，告一段落用 `/progress` 更新；大範圍搜尋交給 researcher subagent
 - 大範圍查第三方套件原始碼（`.venv/`、`node_modules/` 等）交給 researcher subagent，只回傳結論；主對話不自己逐檔閱讀
 - 委派 subagent 依 `docs/agents/`：委派格式見 task contract，平行與選用規則見 delegation guidelines
