@@ -37,7 +37,7 @@ OPTIONAL_HOOKS = {
 LOCAL_EXAMPLE = ".claude/settings.local.json.example"
 # stack 中複製到 .claude/<sub>/ 的子資料夾，與複製到專案根目錄的子資料夾（stack 名稱 → 目標路徑）
 CLAUDE_SUBDIRS = ("hooks", "skills", "agents", "rules")
-ROOT_SUBDIRS = {"scripts": "scripts", "github": ".github"}
+ROOT_SUBDIRS = {"scripts": "scripts", "github": ".github", "docs": "docs"}
 CODEOWNERS = ".github/CODEOWNERS"
 # 作業系統產生的雜物，不複製到目標專案
 JUNK_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini"}

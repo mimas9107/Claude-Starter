@@ -34,6 +34,8 @@
 | PR review 規則（`/review-changes` 與 GitHub review 共用） | `REVIEW.md` |
 | 權限、sandbox、hook 的安全定位與限制 | `docs/security/security-model.md`、`.claude/hooks/README.md` |
 | commit、push、開 PR（授權範圍與流程） | `/ship-pr`（`.claude/skills/ship-pr/SKILL.md`） |
+| 實際啟動應用驗證、手動驗收條件 | `/verify-app`（`.claude/skills/verify-app/SKILL.md`） |
+| 交給雲端 session 或 Project thread | `docs/agents/project-instructions.md`、`docs/guides/cloud-environment.md`（技術棧提供） |
 | **新增或搬移任何文件** | 先看 `docs/README.md`「目錄與放置規則」：依用途放子資料夾、kebab-case、不放 `docs/` 根目錄，並更新索引與本表 |
 
 ## 核心規則

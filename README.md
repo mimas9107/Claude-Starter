@@ -35,7 +35,8 @@ claude-starter/
 │   │   │   ├── plan-feature/SKILL.md     # /plan-feature 需求 → 可驗證 AC → checkpoints
 │   │   │   ├── review-changes/SKILL.md   # /review-changes 交給 code-reviewer、verifier（必要時 security-reviewer）
 │   │   │   ├── ship-pr/SKILL.md          # /ship-pr 檢查 → commit → push → PR（不用 /ship：與內建指令同名）
-│   │   │   └── progress/SKILL.md         # /progress 更新進度檔（跨 session 記憶）
+│   │   │   ├── progress/SKILL.md         # /progress 更新進度檔（跨 session 記憶）
+│   │   │   └── verify-app/SKILL.md       # /verify-app 實際啟動應用、走一次真實流程並貼出輸出（避開內建 /verify）
 │   │   └── agents/
 │   │       ├── architect.md              # 唯讀架構調查與方案比較（條件式）
 │   │       ├── code-reviewer.md          # 唯讀審查
@@ -60,6 +61,7 @@ claude-starter/
 │   │   ├── gitignore             # 技術棧專屬忽略規則
 │   │   ├── scripts/check.sh      # Quality Gate 唯一入口 → 專案根目錄 scripts/（佔位：回報 BLOCKED）
 │   │   ├── github/workflows/ci.yml  # → .github/workflows/ci.yml，每個 PR 跑 check.sh
+│   │   ├── docs/                 # → 專案 docs/（python-fastapi：guides/cloud-environment.md 雲端環境設定）
 │   │   └── hooks/
 │   └── python-fastapi/           # Python 3.12 + FastAPI + PostgreSQL
 │       ├── CLAUDE.stack.md
@@ -159,7 +161,7 @@ py -3 scripts/install_user.py diff --workspace <Workspace 路徑>  # 一併比�
 2. 組合 `CLAUDE.md`：`CLAUDE.stack.md` 中與 `CLAUDE.base.md` 同名的 `##` 段落（「環境與指令」「目錄」）取代 base 的佔位內容，其他段落（「技術棧規則」）插入 `@@STACK@@` 位置
 3. 組合 `REVIEW.md`：用 `stacks/<stack>/review-scope.txt` 取代 `review-scope` 區塊（沒有就用 core 的通用預設）
 4. 合併 `core/.claude/settings.json` 與 `stacks/<stack>/settings.stack.json`（權限清單去重、hooks 依事件合併），再合併進既有 `.claude/settings.json`（保留既有設定，舊格式的 hook 指令會被替換；既有檔案不是合法 JSON 時不寫入任何檔案並以 exit 1 結束）
-5. 複製 stack 的 `hooks/`、`skills/`、`agents/`、`rules/`（若有）到 `.claude/`，`scripts/` 到專案根目錄（`*.sh` 設為可執行）、`github/` 到 `.github/`；`.github/CODEOWNERS` 由 core 版本接上 stack 的 `codeowners.txt`；`notify.py`、`session_start.py` 只在指定 `--with-*` 時複製
+5. 複製 stack 的 `hooks/`、`skills/`、`agents/`、`rules/`（若有）到 `.claude/`，`scripts/` 到專案根目錄（`*.sh` 設為可執行）、`github/` 到 `.github/`、`docs/` 到 `docs/`；`.github/CODEOWNERS` 由 core 版本接上 stack 的 `codeowners.txt`；`notify.py`、`session_start.py` 只在指定 `--with-*` 時複製
 6. 合併 `core/.gitignore` 與 `stacks/<stack>/gitignore`，只追加目標專案缺少的規則
 7. hooks 指令一律透過 `.claude/hooks/run_hook.sh` 啟動，由它在執行時尋找 Python 3，產生的 `settings.json` 與平台無關（見 `core/.claude/hooks/README.md`「啟動器」）
 
@@ -189,7 +191,8 @@ py -3 scripts/install_user.py diff --workspace <Workspace 路徑>  # 一併比�
 | 驗收測試 | `/plan-feature` 把自動驗證的 AC 寫成 `tests/acceptance/<slug>/` → 你審閱後獨立 commit；之後寫入該資料夾一律詢問 |
 | 實作 | 依 checkpoint 逐步實作，每個 checkpoint 跑完驗證、符合預期結果才進下一步；大改動先開 Plan mode（Shift+Tab） |
 | 測試 | 請 test-writer agent 補測試，或在計畫中採 TDD |
-| 驗證 | verifier agent 執行 CLAUDE.md「Quality Gate」，PASS 才算完成 |
+| 驗證 | verifier agent 執行 `scripts/check.sh`，PASS 才算完成；`/verify-app` 實際啟動應用並執行手動驗收條件 |
+| 雲端 / Projects | 依 `docs/guides/cloud-environment.md` 設定雲端環境；Project 用 `docs/agents/project-instructions.md` 的指示與派工範本 |
 | 審查 | `/review-changes` |
 | 交付 | `/ship-pr` |
 | 記錄 | 任務告一段落時 `/progress`；新 session 開頭請 Claude 讀 `docs/progress.md` |

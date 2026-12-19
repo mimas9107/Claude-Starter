@@ -19,6 +19,9 @@ REAL_FILES = [
     ".github/workflows/ci.yml",
     ".github/workflows/claude-code-review.yml",
     ".github/CODEOWNERS",
+    ".claude/skills/verify-app/SKILL.md",
+    "docs/agents/project-instructions.md",
+    "docs/guides/cloud-environment.md",
     ".claude/settings.local.json.example",
     ".claude/skills/plan-feature/SKILL.md",
     ".claude/skills/progress/SKILL.md",
@@ -195,6 +198,15 @@ def test_codeowners_without_stack_file(fake_templates, tmp_path):
     target = tmp_path / "proj"
     assert cli.main(["--target", str(target)]) == 0
     assert (target / ".github" / "CODEOWNERS").read_text(encoding="utf-8") == "/.claude/ @<owner>\n"
+
+
+def test_stack_docs_do_not_overwrite_core_docs(fake_templates, tmp_path):
+    write(fake_templates / "stacks" / "demo" / "docs" / "guides" / "extra.md", "stack\n")
+    write(fake_templates / "stacks" / "demo" / "docs" / "README.md", "stack readme\n")
+    target = tmp_path / "proj"
+    assert cli.main(["--target", str(target)]) == 0
+    assert (target / "docs" / "guides" / "extra.md").read_text(encoding="utf-8") == "stack\n"
+    assert (target / "docs" / "README.md").read_text(encoding="utf-8") == "docs\n"
 
 
 def test_launcher_files_copied(real_target):

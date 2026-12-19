@@ -153,3 +153,34 @@ def test_plan_feature_writes_acceptance_tests_before_checkpoints():
 def test_acceptance_tests_ask_before_edit():
     assert "Edit(/tests/acceptance/**)" in _core_permissions()["ask"]
     assert "Edit(/tests/acceptance/**)" not in _core_permissions()["deny"]
+
+
+# ---- 雲端與 Projects ----
+
+VERIFY_APP = (REPO / "core" / ".claude" / "skills" / "verify-app" / "SKILL.md").read_text(
+    encoding="utf-8"
+)
+PROJECT = (REPO / "core" / "docs" / "agents" / "project-instructions.md").read_text(
+    encoding="utf-8"
+)
+
+
+def test_verify_app_runs_real_flow_and_reports_output():
+    for item in ("從乾淨狀態安裝", "啟動應用", "走一次真實流程", "「手動」", "BLOCKED", "實際輸出"):
+        assert item in VERIFY_APP, item
+    assert "production" in VERIFY_APP
+
+
+def test_project_instructions_template():
+    for item in (
+        "sh scripts/check.sh",
+        ".claude/skills/verify-app/SKILL.md",
+        "tests/acceptance/, scripts/check.sh, .claude/ and .github/ are off limits",
+        "never merge",
+        "Run three at a time at most",
+    ):
+        assert item in PROJECT, item
+
+
+def test_plan_feature_manual_ac_uses_verify_app():
+    assert "`/verify-app`" in PLAN
