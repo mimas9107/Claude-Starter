@@ -12,6 +12,7 @@ KNOWN_GAPS = [
     "git push origin HEAD:main",
     "rm -r -f /",
     "rm -rf /*",
+    # hook 擋不到；由 core settings 的 permission deny `Bash(gh api *merge*)` 涵蓋
     "gh api -X PUT repos/o/r/pulls/1/merge",
 ]
 

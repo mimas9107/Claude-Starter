@@ -76,7 +76,15 @@
       "Edit(/.claude/settings.local.json)",
       "Edit(/scripts/check.sh)",
       "Edit(/.github/workflows/**)",
-      "Edit(/.github/CODEOWNERS)"
+      "Edit(/.github/CODEOWNERS)",
+      "Bash(git * --hard*)",
+      "Bash(git checkout -- *)",
+      "Bash(git restore *)",
+      "Bash(git stash drop *)",
+      "Bash(git stash clear*)",
+      "Bash(git clean *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh api *merge*)"
     ]
   },
   "hooks": {

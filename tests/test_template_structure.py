@@ -254,3 +254,32 @@ def test_stack_codeowners(stack):
     text = (stack / "codeowners.txt").read_text(encoding="utf-8")
     rules = [line for line in text.splitlines() if line.strip() and not line.startswith("#")]
     assert all(line.startswith("/") and line.split()[1] == "@<owner>" for line in rules), rules
+
+
+DISCARD_DENY = [
+    "Bash(git * --hard*)",
+    "Bash(git checkout -- *)",
+    "Bash(git restore *)",
+    "Bash(git stash drop *)",
+    "Bash(git stash clear*)",
+    "Bash(git clean *)",
+    "Bash(gh pr merge *)",
+    "Bash(gh api *merge*)",
+]
+
+
+def test_discard_and_merge_denied():
+    """丟棄未 commit 變更、合併 PR：permission deny 不依賴 hook 的指令解析。"""
+    settings = json.loads((REPO / "core" / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    deny = settings["permissions"]["deny"]
+    for rule in DISCARD_DENY:
+        assert rule in deny, rule
+    assert not [r for r in settings["permissions"]["ask"] if r.startswith("Bash(git restore")]
+
+
+def test_ship_pr_does_not_need_denied_git_commands():
+    text = (REPO / "core" / ".claude" / "skills" / "ship-pr" / "SKILL.md").read_text(
+        encoding="utf-8"
+    )
+    for word in ("git restore", "git checkout --", "git stash", "gh pr merge"):
+        assert word not in text, word

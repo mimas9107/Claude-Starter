@@ -77,7 +77,7 @@ regex 無法完整解析 shell。以下繞過方式**目前不會被攔截**（�
 - `git push origin HEAD:main`：refspec 形式
 - `rm -r -f /`：旗標分開寫
 - `rm -rf /*`：glob
-- `gh api -X PUT repos/o/r/pulls/1/merge`：透過 API 合併 PR
+- `gh api -X PUT repos/o/r/pulls/1/merge`：透過 API 合併 PR（hook 擋不到，由 permission deny `Bash(gh api *merge*)` 涵蓋）
 - `cd ../other && git commit`、`git -C ../other commit`、`git --git-dir <path> commit`、`git --work-tree <path> commit`：分支檢查只看 hook 的 `cwd`，不看命令中切換的目錄或 repo（跳過 git hooks 的判斷仍涵蓋這些寫法）
 
 **git commit 判斷的範圍**：只判斷命令文字裡寫明的內容，包括巢狀字串、命令替換、`-c` 設定與 `GIT_*=` 賦值。執行時才決定的內容不在範圍內：變數展開（`$GIT commit`、`git $FLAGS`）、跳脫序列組出的文字（`$'\x67it'`）、從檔案或網路讀進來的命令、`.gitconfig` 的 alias 與 `core.hooksPath`、session 中已存在的環境變數、script 檔內的命令。這些由 GitHub branch protection 與 CI 把關。
