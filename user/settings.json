@@ -1,5 +1,5 @@
 {
-  "_comment": "全域設定中由 claude-starter 管理的部分。scripts/install_user.py 只合併 permissions.deny 與下列 hooks，其餘全域設定（model、theme、statusLine、其他 hooks）保留不動。{{PYTHON}}、{{CLAUDE_HOME}} 在安裝時替換成本機的絕對路徑。",
+  "_comment": "全域設定中由 claude-starter 管理的部分。scripts/install_user.py 只合併 permissions.deny、autoMode 的四個清單與下列 hooks，其餘全域設定（model、theme、statusLine、其他 hooks）保留不動。{{PYTHON}}、{{CLAUDE_HOME}} 在安裝時替換成本機的絕對路徑。autoMode 只從使用者層讀取（專案的 .claude/settings.json 不生效），每個清單第一項必須是 \"$defaults\"，否則會取代內建規則。",
   "permissions": {
     "deny": [
       "Read(~/.ssh/**)",
@@ -14,6 +14,28 @@
       "Edit(**/.env)",
       "Edit(**/*.pem)",
       "Edit(**/*.key)"
+    ]
+  },
+  "autoMode": {
+    "environment": [
+      "$defaults",
+      "Source control: github.com/shannonchj and every repo under it",
+      "Local test databases use a dedicated account and can be rebuilt"
+    ],
+    "allow": [
+      "$defaults",
+      "Running the project's Quality Gate and scripts/check.sh"
+    ],
+    "soft_deny": [
+      "$defaults",
+      "Writing to external systems (GitHub releases, issues, settings, deploys) needs an explicit request",
+      "Adding or upgrading dependencies needs an explicit request"
+    ],
+    "hard_deny": [
+      "$defaults",
+      "Never read or connect to production credentials or databases",
+      "Never send code or data to third-party services not listed in the environment",
+      "Never merge pull requests"
     ]
   },
   "hooks": {

@@ -11,7 +11,8 @@
     user/settings.json    → <claude_home>/settings.json（合併，不覆寫）
     user/workspace/**     → <workspace>/**（只有指定 --workspace 時）
 
-settings.json 只合併兩件事：permissions.deny（聯集）與本工具管理的 hooks（指令含 guard_secrets.py、
+settings.json 只合併三件事：permissions.deny（聯集）、autoMode 的 environment / allow / soft_deny /
+hard_deny（各自去重聯集，第一項固定為 "$defaults"），以及本工具管理的 hooks（指令含 guard_secrets.py、
 check_env.py 的 entry 先移除再加入）。model、theme、statusLine、其他 hooks 等保留不動。
 `{{PYTHON}}`、`{{CLAUDE_HOME}}` 在部署時換成絕對路徑（workspace 的 settings.json 也一樣）。
 
@@ -37,6 +38,8 @@ STATE_FILE = "claude-starter.json"
 # 個人 Workspace 資料夾層的正本；含個人資料夾結構，不進 git（見 .gitignore）
 WORKSPACE_SRC = USER / "workspace"
 MANAGED_SCRIPTS = ("guard_secrets.py", "check_env.py")
+AUTO_MODE_LISTS = ("environment", "allow", "soft_deny", "hard_deny")
+DEFAULTS = "$defaults"
 
 
 def claude_home() -> Path:
@@ -65,11 +68,34 @@ def _is_managed(entry) -> bool:
     )
 
 
+def merge_auto_mode(result: dict, managed: dict):
+    """autoMode 的四個清單各自取去重聯集（既有項目在前），並確保第一項是 "$defaults"。
+
+    少了 "$defaults" 會取代 Anthropic 的內建規則，所以既有清單缺少時也補上。其他 autoMode 鍵保留既有值。
+    """
+    if not managed:
+        return
+    auto = result.get("autoMode")
+    if not isinstance(auto, dict):
+        auto = result["autoMode"] = {}
+    for key in AUTO_MODE_LISTS:
+        current = auto.get(key) if isinstance(auto.get(key), list) else []
+        merged = [DEFAULTS]
+        for item in current + list(managed.get(key, [])):
+            if item not in merged:
+                merged.append(item)
+        auto[key] = merged
+    for key, value in managed.items():
+        if key not in AUTO_MODE_LISTS:
+            auto.setdefault(key, value)
+
+
 def merge_user_settings(current: dict, managed: dict) -> dict:
     """把 managed（已 render 的 user/settings.json）合併進 current；不動其他鍵。"""
     result = json.loads(json.dumps(current))
     deny = result.setdefault("permissions", {}).setdefault("deny", [])
     deny.extend(r for r in managed.get("permissions", {}).get("deny", []) if r not in deny)
+    merge_auto_mode(result, managed.get("autoMode") or {})
     hooks = result.setdefault("hooks", {})
     for event, entries in managed.get("hooks", {}).items():
         kept = [e for e in hooks.get(event, []) if not _is_managed(e)]

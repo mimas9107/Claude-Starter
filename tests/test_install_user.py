@@ -174,3 +174,55 @@ def test_missing_workspace_source(home, tmp_path, monkeypatch):
 
 def test_missing_workspace(home, tmp_path, fake_workspace_src):
     assert run(home, "--workspace", str(tmp_path / "nope")) == 1
+
+
+# ---- autoMode ----
+
+USER_AUTO = json.loads((REPO / "user" / "settings.json").read_text(encoding="utf-8"))["autoMode"]
+
+
+def test_user_auto_mode_lists_start_with_defaults():
+    assert set(USER_AUTO) == set(iu.AUTO_MODE_LISTS)
+    for key in iu.AUTO_MODE_LISTS:
+        assert USER_AUTO[key][0] == "$defaults", key
+
+
+def test_auto_mode_merged_on_fresh_settings(home):
+    run(home)
+    auto = settings(home)["autoMode"]
+    assert auto == USER_AUTO
+
+
+def test_auto_mode_keeps_existing_and_adds_defaults(tmp_path):
+    h = tmp_path / ".claude"
+    existing = dict(
+        EXISTING,
+        autoMode={
+            "environment": ["Trusted bucket: s3://mine"],
+            "hard_deny": ["$defaults", "Never touch prod"],
+            "classifyAllShell": True,
+        },
+    )
+    write(h / "settings.json", json.dumps(existing))
+    run(h)
+    auto = settings(h)["autoMode"]
+    for key in iu.AUTO_MODE_LISTS:
+        assert auto[key][0] == "$defaults", key
+        assert auto[key].count("$defaults") == 1, key
+        for item in USER_AUTO[key]:
+            assert item in auto[key], (key, item)
+    assert auto["environment"][1] == "Trusted bucket: s3://mine"
+    assert "Never touch prod" in auto["hard_deny"]
+    assert auto["classifyAllShell"] is True
+    first = settings(h)
+    assert iu.planned_changes(PY, h) == []
+    run(h)
+    assert settings(h) == first
+
+
+def test_auto_mode_drift_detected(home):
+    run(home)
+    s = settings(home)
+    s["autoMode"]["hard_deny"] = ["Never merge pull requests"]
+    (home / "settings.json").write_text(json.dumps(s), encoding="utf-8")
+    assert [t for t, _, _ in iu.planned_changes(PY, home)] == [home / "settings.json"]

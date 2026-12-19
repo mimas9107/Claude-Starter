@@ -21,6 +21,7 @@ AI 協作的安全控制分成多層，每層各有職責與限制。**任何一
 - Network 依任務需求開啟，預設最小化；安裝套件或執行外部下載的腳本需先詢問
 - External mutation（push、PR、deployment、外部 API 寫入、DB 寫入）需明確確認；`/ship-pr` 的授權範圍見 `.claude/skills/ship-pr/SKILL.md`
 - Deployment、production 操作不屬於一般開發授權
+- Auto mode 的分類器規則（`autoMode`）只能放在使用者層 `~/.claude/settings.json`，由 claude-starter 的 `user/settings.json` 部署；專案層的 permission `ask` 規則在 auto mode 下仍會詢問
 
 MCP server 擴大了 agent 可接觸的範圍，規範見 [MCP 安全規範](../integrations/mcp/security.md)。
 

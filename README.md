@@ -71,7 +71,7 @@ claude-starter/
 │       └── agents/migration-reviewer.md  # 唯讀 Alembic migration 審查
 ├── user/                         # 全域層的唯一來源，用 scripts/install_user.py 部署
 │   ├── CLAUDE.md                 # 個人全域偏好 → ~/.claude/CLAUDE.md
-│   ├── settings.json             # 全域機密 deny + guard hook（合併進 ~/.claude/settings.json）
+│   ├── settings.json             # 全域機密 deny、autoMode 規則 + guard hook（合併進 ~/.claude/settings.json）
 │   ├── hooks/
 │   │   ├── guard_secrets.py      # 全域機密保護（檔案工具與 Bash / PowerShell 指令），不依賴 sh
 │   │   └── check_env.py          # SessionStart：專案需要 sh 卻找不到時警告
@@ -148,7 +148,7 @@ py -3 scripts/install_user.py install                           # 逐一確認�
 py -3 scripts/install_user.py diff --workspace <Workspace 路徑>  # 一併比對 Workspace 資料夾層
 ```
 
-用系統 Python 執行：hook 指令會寫入這個直譯器的絕對路徑（不經過 sh，Windows 原生可用）。`settings.json` 只合併 `permissions.deny` 與 claude-starter 管理的 hooks，model、theme、statusLine、其他 hooks 保留。`verify.py` 會檢查已部署的檔案是否漂移。
+用系統 Python 執行：hook 指令會寫入這個直譯器的絕對路徑（不經過 sh，Windows 原生可用）。`settings.json` 只合併 `permissions.deny`、`autoMode` 的四個清單（去重聯集，第一項固定為 `"$defaults"`）與 claude-starter 管理的 hooks，model、theme、statusLine、其他 hooks 保留。`autoMode` 只從使用者層讀取，部署後執行 `claude auto-mode critique` 檢查規則，`claude auto-mode defaults` 對照內建規則；自動化腳本用 `claude -p` 時加 `--permission-mode auto`。`verify.py` 會檢查已部署的檔案是否漂移。
 
 **Windows 需求**：專案層的 hooks 透過 `sh` 啟動，需要 Git for Windows。
 
