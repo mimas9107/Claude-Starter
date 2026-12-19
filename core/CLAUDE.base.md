@@ -17,7 +17,7 @@
 - 型別：`<type check command>`
 - 單元測試：`<unit test command>`（單一：`<single test command>`）
 - 整合測試：`<integration test command>`（需要的外部資源，例如本地 DB）
-- 完整驗證：`<full verification command>`
+- 完整驗證：`sh scripts/check.sh`（唯一入口，Stop hook、verifier、CI 共用；內容：<full verification command>）
 
 ## 目錄
 - `<dir>/`：<用途；有禁止修改或特殊規則的目錄寫在這裡>

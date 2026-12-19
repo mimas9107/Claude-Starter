@@ -1,7 +1,9 @@
 """模板結構驗證：JSON 可解析、skill frontmatter、CLAUDE.base.md marker、docs 索引連結。"""
 
 import json
+import os
 import re
+import sys
 
 import pytest
 from conftest import REPO, cli
@@ -187,3 +189,33 @@ BUILTIN_NAMES = {
 def test_skill_names_do_not_shadow_builtins():
     clashes = [p.relative_to(REPO).as_posix() for p in SKILL_DIRS if p.name in BUILTIN_NAMES]
     assert not clashes, clashes
+
+
+STACK_DIRS = sorted(p for p in (REPO / "stacks").iterdir() if p.is_dir())
+
+
+@pytest.mark.parametrize("stack", STACK_DIRS, ids=lambda p: p.name)
+def test_stack_check_script(stack):
+    """每個 stack 提供 scripts/check.sh：Quality Gate 唯一入口，必須是 LF 且可執行。"""
+    script = stack / "scripts" / "check.sh"
+    assert script.is_file()
+    data = script.read_bytes()
+    assert data.startswith(b"#!/bin/sh\n")
+    assert b"\r" not in data
+    assert "*.sh text eol=lf" in (stack / "scripts" / ".gitattributes").read_text(encoding="utf-8")
+    if sys.platform != "win32":
+        assert os.stat(script).st_mode & 0o100
+
+
+def test_template_check_script_blocks():
+    text = (REPO / "stacks" / "_template" / "scripts" / "check.sh").read_text(encoding="utf-8")
+    assert "BLOCKED" in text and "exit 1" in text
+
+
+def test_stop_hook_registered():
+    settings = json.loads((REPO / "core" / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    hooks = [h for e in settings["hooks"]["Stop"] for h in e["hooks"]]
+    assert [h["command"].rsplit(" ", 2)[1:] for h in hooks] == [["soft", "stop_check.py"]]
+    assert hooks[0]["timeout"] >= 600
+    assert "Bash(sh scripts/check.sh)" in settings["permissions"]["allow"]
+    assert _optional_hooks_example()["env"] == {"CLAUDE_STARTER_STOP_CHECK": "1"}

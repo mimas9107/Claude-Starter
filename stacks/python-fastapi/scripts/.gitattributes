@@ -1,0 +1,2 @@
+# Quality Gate 腳本必須是 LF，否則 Windows 上的 sh 無法執行
+*.sh text eol=lf

@@ -43,6 +43,7 @@
 | `block_dangerous_bash.py` | PreToolUse / `Bash` | `tool_input.command` | exit 2（fail-closed） | 安全 guard |
 | `protect_files.py` | PreToolUse / `Read\|Edit\|MultiEdit\|Write\|Grep` | `tool_input.file_path`、Grep 為 `tool_input.path` | exit 2（fail-closed） | 安全 guard |
 | `ruff_format.py`（python-fastapi stack） | PostToolUse / `Edit\|MultiEdit\|Write` | `tool_input.file_path` | exit 0（不做事） | 格式化不是安全控制，不應卡住工作 |
+| `stop_check.py` | Stop | `session_id`、`cwd` | 照常執行 `scripts/check.sh`（不依賴輸入） | 以 `soft` 啟動：hook 本身出錯時放行，避免 Stop 無限循環；最後防線是 CI |
 
 fail-closed 的副作用：若 Claude Code 未來改變 hook 輸入格式，所有 Bash / 檔案操作都會被擋，stderr 會提示更新 claude-starter 或用 `/hooks` 暫時停用。
 
@@ -102,6 +103,14 @@ push 到 main 的繞過，真正的防線是 GitHub 端的 branch protection（�
 - ruff 失敗或逾時（預設 30 秒，`CLAUDE_STARTER_RUFF_TIMEOUT` 可覆寫）→ exit 2，訊息顯示給 Claude
 - 找不到 uv / ruff → exit 0，以 `hookSpecificOutput.additionalContext` 告知 Claude 未格式化
 - 以子程序執行 ruff 不經過 Claude 的工具，不會再次觸發 hook
+
+## stop_check.py
+
+- Claude 要停下時執行 `scripts/check.sh`（Quality Gate 唯一入口，與 verifier、CI 相同）；失敗時 exit 2，輸出的最後 8000 字元交給 Claude 修正
+- 預設只在雲端 session（`CLAUDE_CODE_REMOTE=true`）執行；本機要啟用時在 `.claude/settings.local.json` 加 `"env": {"CLAUDE_STARTER_STOP_CHECK": "1"}`（見 `settings.local.json.example`）
+- 同一個 session 連續失敗超過 3 次就放行，並以 `systemMessage` 提醒合併前重跑，避免無限循環；次數記在系統 temp 目錄
+- `scripts/check.sh` 不存在時 exit 2，要求回報 BLOCKED；執行逾時 540 秒（hook timeout 600 秒）
+- 限制：只檢查 Claude 停下的時機；Claude 仍可在 Bash 中改動檢查以外的狀態，合併前的強制檢查由 CI 負責
 
 ## 可選 hooks（預設不啟用）
 

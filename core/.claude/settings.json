@@ -12,7 +12,8 @@
       "Bash(ls:*)",
       "Read(./**/.env.example)",
       "Edit(./**/.env.example)",
-      "Write(./**/.env.example)"
+      "Write(./**/.env.example)",
+      "Bash(sh scripts/check.sh)"
     ],
     "ask": [
       "Bash(uv add:*)",
@@ -88,6 +89,17 @@
           {
             "type": "command",
             "command": "sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run_hook.sh guard protect_files.py"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run_hook.sh soft stop_check.py",
+            "timeout": 600
           }
         ]
       }

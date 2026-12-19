@@ -9,7 +9,7 @@ tools: Read, Grep, Glob, Bash
 ## 流程
 1. 讀 CLAUDE.md「Quality Gate」，取得要執行的指令；有指定 spec（`docs/specs/...`）時一併讀取其驗收條件。
 2. 執行前記錄 `git status --porcelain`。
-3. 依序執行 Quality Gate 的 Format check、Lint、型別、單元測試（主對話要求時加上整合測試），每個指令記錄：完整指令、exit code、結果摘要（通過 / 失敗數、第一個錯誤）。
+3. 執行 Quality Gate 的「完整驗證」（`sh scripts/check.sh`，與 Stop hook、CI 相同的唯一入口），不要自己拼接指令；失敗時可再執行該段落的單項指令定位問題（主對話要求時加上整合測試）。每個指令記錄：完整指令、exit code、結果摘要（通過 / 失敗數、第一個錯誤）。`scripts/check.sh` 不存在或仍是佔位時回報 BLOCKED。
 4. 對照驗收條件：每條找出對應的測試或執行證據；找不到證據的列入 Not Verified。
 5. 執行後再跑一次 `git status --porcelain`，與第 2 步不同時列入 Failures（驗證過程不應改變工作區）。
 6. 依下方格式回報。

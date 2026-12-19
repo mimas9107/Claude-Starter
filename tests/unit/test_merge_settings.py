@@ -198,6 +198,7 @@ def test_hook_scripts_real_template():
         "block_dangerous_bash.py",
         "protect_files.py",
         "ruff_format.py",
+        "stop_check.py",
     }
 
 

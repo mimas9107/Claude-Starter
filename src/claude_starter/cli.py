@@ -35,6 +35,9 @@ OPTIONAL_HOOKS = {
     "session-start": ("session_start.py", "SessionStart"),
 }
 LOCAL_EXAMPLE = ".claude/settings.local.json.example"
+# stack 中複製到 .claude/<sub>/ 的子資料夾，與複製到專案根目錄的子資料夾（stack 名稱 → 目標路徑）
+CLAUDE_SUBDIRS = ("hooks", "skills", "agents", "rules")
+ROOT_SUBDIRS = {"scripts": "scripts"}
 # 作業系統產生的雜物，不複製到目標專案
 JUNK_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini"}
 
@@ -500,19 +503,25 @@ def apply(stack: str, target_dir: str, force: bool, optional=()) -> int:
         install_optional_hooks(target, optional, force)
 
     # 4. 複製 stack 的 hooks / skills / agents / rules（rules 為路徑範圍規則，放到 .claude/rules/）
-    for sub in ("hooks", "skills", "agents", "rules"):
+    destinations = [(sub, f".claude/{sub}") for sub in CLAUDE_SUBDIRS]
+    destinations += list(ROOT_SUBDIRS.items())
+    for sub, dest in destinations:
         src = stack_dir / sub
         if src.is_dir():
-            c, s = copy_tree(src, target / ".claude" / sub, force)
+            c, s = copy_tree(src, target / dest, force)
             for f in c:
-                print(f"  複製：.claude/{sub}/{f}")
+                print(f"  複製：{dest}/{f}")
             for f in s:
-                print(f"  略過（已存在）：.claude/{sub}/{f}")
+                print(f"  略過（已存在）：{dest}/{f}")
 
-    # hooks 設為可執行
+    # hooks 與 scripts/*.sh 設為可執行
     hooks_dir = target / ".claude" / "hooks"
-    if hooks_dir.is_dir():
-        for h in hooks_dir.glob("*.py"):
+    executables = list(hooks_dir.glob("*.py")) if hooks_dir.is_dir() else []
+    scripts_dir = target / "scripts"
+    if scripts_dir.is_dir() and (stack_dir / "scripts").is_dir():
+        executables += [scripts_dir / p.name for p in (stack_dir / "scripts").glob("*.sh")]
+    for h in executables:
+        if h.is_file():
             h.chmod(h.stat().st_mode | 0o111)
 
     # 5. .gitignore：合併 core 與 stack 的規則，只追加目標專案缺少的行

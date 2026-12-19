@@ -9,7 +9,7 @@ AI 協作的安全控制分成多層，每層各有職責與限制。**任何一
 | Instructions / Rules | 行為指引、操作流程、何時要詢問 | 強制安全限制（模型可能誤解或被注入的內容影響） | `CLAUDE.md`、skills |
 | Tool Allowlist | 限定 agent 可用的工具 | OS 層級的檔案 / 網路隔離 | agents frontmatter 的 `tools` |
 | Permission | 工具與操作的允許 / 詢問 / 拒絕 | 完整防止間接命令（`bash -c`、script 內的操作） | `.claude/settings.json` 的 `permissions` |
-| Hook | 確定性檢查、阻擋、提示 | 完整解析所有 shell 語法 | `.claude/hooks/`，見 hooks README |
+| Hook | 確定性檢查、阻擋、提示；Stop hook 在 `scripts/check.sh` 失敗時不讓 Claude 停下 | 完整解析所有 shell 語法；Stop hook 預設只在雲端 session 執行，連續失敗 3 次後放行 | `.claude/hooks/`，見 hooks README |
 | Sandbox | OS 層級的檔案系統與網路隔離（僅 shell 命令） | 業務正確性與測試；檔案工具、MCP、hooks 不在 sandbox 內 | 可選，見 `sandbox-policy.md` |
 | CI | 對產出執行可重複的品質檢查 | 防止 agent 在本機的外部操作 | `.github/workflows/` |
 
