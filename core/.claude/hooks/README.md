@@ -92,9 +92,10 @@ push 到 main 的繞過，真正的防線是 GitHub 端的 branch protection（�
 
 - 阻擋讀寫：`.env`、`.env.*`（`.env.example` 除外）、`id_rsa`、`id_ed25519`、`credentials.json`、`*.pem`、`*.key`、`*.p12`、`*.pfx`、路徑中含 `secrets` 目錄或檔名
 - 阻擋編輯（可讀）：常見 lockfile（`uv.lock`、`package-lock.json` 等）
+- 阻擋編輯（可讀）：強制層檔案 `.claude/hooks/`、`.claude/settings.json`、`.claude/settings.local.json`、`scripts/check.sh`、`.github/workflows/`、`.github/CODEOWNERS`。它們決定「什麼算通過」，由使用者手動修改。以專案根目錄（`CLAUDE_PROJECT_DIR`，否則 `cwd`）的相對路徑比對；根目錄外的路徑只要結尾符合就擋。permission deny 另有同一組 `Edit(/...)` 規則
 - 比對不分大小寫，反斜線路徑會先正規化
 
-限制：只檢查工具參數中的路徑。Bash 命令（如 `cat .env`）由 permission deny 規則處理；Grep 對整個目錄搜尋時，檔案層級的保護依賴 permission `Read(...)` deny 規則；script 自行開檔則兩者都無法涵蓋。
+限制：只檢查工具參數中的路徑；Bash 的 `sed -i`、重導向仍可修改強制層檔案，由 CODEOWNERS 與 CI 把關。Bash 命令（如 `cat .env`）由 permission deny 規則處理；Grep 對整個目錄搜尋時，檔案層級的保護依賴 permission `Read(...)` deny 規則；script 自行開檔則兩者都無法涵蓋。
 
 ## ruff_format.py
 

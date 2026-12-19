@@ -4,11 +4,17 @@
 - 檔名比對不分大小寫（macOS / Windows 檔案系統預設不分大小寫）
 - Read/Edit/Write 檢查 tool_input.file_path；Grep 檢查 tool_input.path
 - 輸入無法解析時 fail-closed（exit 2）；其他非 0 exit code 在 Claude Code 中會被當成放行
+- 強制層檔案（.claude/hooks/、.claude/settings*.json、scripts/check.sh、.github/workflows/、
+  .github/CODEOWNERS）只擋寫入：它們決定「什麼算通過」，由使用者手動修改。路徑以專案根目錄
+  （CLAUDE_PROJECT_DIR，否則 cwd）比對；在根目錄外或無法判斷根目錄時，路徑任一段結尾符合就擋（多擋）
 - 這是 heuristic guard：只看工具參數中的路徑，不涵蓋 Bash 或 script 自行開檔，見 README.md
 - 給沒有安裝全域層（user/hooks/guard_secrets.py）的成員當後備；全域層另外掃描 Bash 指令
 """
 
 import json
+import os
+import posixpath
+import re
 import sys
 from pathlib import PurePosixPath
 
@@ -33,6 +39,15 @@ LOCKFILES = {
     "Gemfile.lock",
 }
 WRITE_TOOLS = {"Edit", "MultiEdit", "Write"}
+# 強制層：相對於專案根目錄（小寫比對）。與機密模式分開，不必同步到 guard_secrets.py
+ENFORCEMENT_FILES = {
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+    "scripts/check.sh",
+    ".github/codeowners",
+}
+ENFORCEMENT_DIRS = {".claude/hooks", ".github/workflows"}
+DRIVE = re.compile(r"^[a-z]:/")
 
 
 def use_utf8_stdio():
@@ -71,6 +86,29 @@ def is_secret(path: str) -> bool:
     )
 
 
+def _norm(path: str) -> str:
+    return posixpath.normpath(path.replace("\\", "/")).lower()
+
+
+def _is_enforcement_rel(rel: str) -> bool:
+    return rel in ENFORCEMENT_FILES or any(rel.startswith(d + "/") for d in ENFORCEMENT_DIRS)
+
+
+def is_enforcement(path: str, project_dir: str = "", cwd: str = "") -> bool:
+    """path 是否為強制層檔案。只在確定位於專案根目錄內時才以相對路徑比對，其餘情況比對任一結尾。"""
+    raw = path.replace("\\", "/")
+    absolute = raw.startswith("/") or DRIVE.match(raw.lower()) is not None
+    base = cwd or project_dir
+    full = _norm(raw if absolute or not base else base.rstrip("/\\") + "/" + raw)
+    root = project_dir or cwd
+    if root:
+        r = _norm(root)
+        if full.startswith(r.rstrip("/") + "/"):
+            return _is_enforcement_rel(full[len(r.rstrip("/")) + 1 :])
+    parts = full.split("/")
+    return any(_is_enforcement_rel("/".join(parts[i:])) for i in range(len(parts)))
+
+
 def main():
     use_utf8_stdio()
     try:
@@ -101,6 +139,17 @@ def main():
             file=sys.stderr,
         )
         sys.exit(2)
+
+    if tool in WRITE_TOOLS:
+        project_dir = os.environ.get("CLAUDE_PROJECT_DIR", "")
+        cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else ""
+        if is_enforcement(path, project_dir, cwd):
+            print(
+                f"已阻擋：{path} 是強制層檔案（hooks、settings、Quality Gate、CI），"
+                "請由使用者手動修改；若規則有誤，停下並說明原因",
+                file=sys.stderr,
+            )
+            sys.exit(2)
 
     sys.exit(0)
 

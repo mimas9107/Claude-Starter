@@ -18,6 +18,7 @@
 | ask | 新增 / 升級依賴：`uv add/remove`、`uv lock --upgrade`、`uv sync --upgrade`、`pip install`、`poetry add/update`、`npm install/i/update`、`pnpm add/update`、`yarn add/upgrade`、`cargo add`、`go get` | 落實「未經詢問不新增或升級依賴」 |
 | ask | 外部寫入：`gh release create/delete/edit`、`gh repo create/delete/edit`、`gh secret`、`gh variable`、`gh workflow run`、`gh pr close`、`gh issue close/delete` | 落實「寫入外部系統前先詢問」；`gh pr create` 不在其中，由 `/ship-pr` 涵蓋（授權範圍見 skill） |
 | deny | 任意深度的 `.env`、`.env.local`、`.env.*.local`、`.env.production`、`.env.development`、`.env.test`、`.env.staging`、`*.pem`、`*.key` 的 Read，`.env`、`*.pem`、`*.key` 的 Edit，`secrets/**` 的 Read | 機密檔案。明確列舉而不用 `.env*`，讓 `.env.example` 可讀；其他 `.env.*` 與 `.env.sample`、`.env.template` 例外由 `protect_files.py` 判斷。全域層（`user/settings.json`）另有同一組 deny 與 `~/.ssh`、`~/.aws`、`~/.config/gh` |
+| deny | 強制層檔案的 Edit：`/.claude/hooks/**`、`/.claude/settings.json`、`/.claude/settings.local.json`、`/scripts/check.sh`、`/.github/workflows/**`、`/.github/CODEOWNERS` | 定義「什麼算通過」的檔案不讓 Claude 修改（開頭 `/` 錨定 session 的主要工作目錄，不影響其他位置的同名檔）；`protect_files.py` 另有同一組檢查；Bash 改寫由 CODEOWNERS 與 CI 把關 |
 | deny | `git add -A`、`git add .`、`git add --all`、`git commit -a`、`git commit -am` | 避免未檢查的 blanket staging（`/ship-pr` 只用明確路徑） |
 | stack | 各技術棧的測試 / lint / migration 指令；破壞性指令（如 `alembic downgrade`）deny | 見 `settings.stack.json` |
 

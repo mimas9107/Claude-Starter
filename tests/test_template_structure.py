@@ -219,3 +219,21 @@ def test_stop_hook_registered():
     assert hooks[0]["timeout"] >= 600
     assert "Bash(sh scripts/check.sh)" in settings["permissions"]["allow"]
     assert _optional_hooks_example()["env"] == {"CLAUDE_STARTER_STOP_CHECK": "1"}
+
+
+ENFORCEMENT_DENY = [
+    "Edit(/.claude/hooks/**)",
+    "Edit(/.claude/settings.json)",
+    "Edit(/.claude/settings.local.json)",
+    "Edit(/scripts/check.sh)",
+    "Edit(/.github/workflows/**)",
+    "Edit(/.github/CODEOWNERS)",
+]
+
+
+def test_enforcement_files_denied():
+    """定義「什麼算通過」的檔案：Claude 不可用檔案工具修改（開頭 / 錨定專案根目錄）。"""
+    settings = json.loads((REPO / "core" / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    deny = settings["permissions"]["deny"]
+    for rule in ENFORCEMENT_DENY:
+        assert rule in deny, rule
