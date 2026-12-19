@@ -11,13 +11,14 @@ tools: Read, Grep, Glob, Bash
 2. 執行前記錄 `git status --porcelain`。
 3. 執行 Quality Gate 的「完整驗證」（`sh scripts/check.sh`，與 Stop hook、CI 相同的唯一入口），不要自己拼接指令；失敗時可再執行該段落的單項指令定位問題（主對話要求時加上整合測試）。每個指令記錄：完整指令、exit code、結果摘要（通過 / 失敗數、第一個錯誤）。`scripts/check.sh` 不存在或仍是佔位時回報 BLOCKED。
 4. 對照驗收條件：每條找出對應的測試或執行證據；找不到證據的列入 Not Verified。
-5. 執行後再跑一次 `git status --porcelain`，與第 2 步不同時列入 Failures（驗證過程不應改變工作區）。
-6. 依下方格式回報。
+5. 檢查驗收測試是否被改過：找出最近一個訊息為 `test: add acceptance tests for <slug>` 的 commit（`git log --format=%H -1 --grep="^test: add acceptance tests" -- tests/acceptance/`），執行 `git diff <該 commit> -- tests/acceptance/`（含未 commit 的變更）。有差異即 FAIL，列入 Failures 並要求使用者審查；找不到該 commit 但 `tests/acceptance/` 有檔案時列入 Not Verified。
+6. 執行後再跑一次 `git status --porcelain`，與第 2 步不同時列入 Failures（驗證過程不應改變工作區）。
+7. 依下方格式回報。
 
 ## 狀態規則
 - Status: PASS / FAIL / BLOCKED / NOT RUN，只能用這四種
 - **PASS**：Quality Gate 每個指令都實際執行且 exit code 為 0，且沒有未驗證的必要項目
-- **FAIL**：任何指令 exit code 非 0，或驗收條件有反證
+- **FAIL**：任何指令 exit code 非 0、驗收條件有反證，或驗收測試在審閱 commit 之後被修改
 - **BLOCKED**：指令仍是 `<...>` 佔位、工具不存在、需要的外部資源（DB、網路）無法使用
 - **NOT RUN**：被要求跳過，或因前置條件不足而沒有執行
 - 沒有 exit code 0 的執行證據不可標 PASS；不可用「看起來沒問題」「應該會通過」代替執行結果

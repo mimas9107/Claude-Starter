@@ -185,6 +185,7 @@ py -3 scripts/install_user.py diff --workspace <Workspace 路徑>  # 一併比�
 | 階段 | 做法 |
 |---|---|
 | 規劃 | `/plan-feature <需求描述>` → 產出 `docs/specs/<slug>.md` → 你確認 |
+| 驗收測試 | `/plan-feature` 把自動驗證的 AC 寫成 `tests/acceptance/<slug>/` → 你審閱後獨立 commit；之後寫入該資料夾一律詢問 |
 | 實作 | 依 checkpoint 逐步實作，每個 checkpoint 跑完驗證、符合預期結果才進下一步；大改動先開 Plan mode（Shift+Tab） |
 | 測試 | 請 test-writer agent 補測試，或在計畫中採 TDD |
 | 驗證 | verifier agent 執行 CLAUDE.md「Quality Gate」，PASS 才算完成 |

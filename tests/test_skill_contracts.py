@@ -128,3 +128,28 @@ def test_ask_does_not_cover_ship_pr_or_stack_allow():
     ask = _core_permissions()["ask"]
     assert not [r for r in ask if r.startswith("Bash(gh pr create")]
     assert "Bash(uv sync)" not in ask
+
+
+# ---- 先寫驗收測試 ----
+
+PLAN = (REPO / "core" / ".claude" / "skills" / "plan-feature" / "SKILL.md").read_text(
+    encoding="utf-8"
+)
+
+
+def test_plan_feature_writes_acceptance_tests_before_checkpoints():
+    step = PLAN.split("7. **先寫驗收測試**", 1)[1].split("\n\n", 1)[0]
+    for item in (
+        "tests/acceptance/<slug>/",
+        "停下等使用者審閱",
+        "test: add acceptance tests for <slug>",
+        "再開始第一個 checkpoint",
+        "差異測試",
+    ):
+        assert item in step, item
+    assert PLAN.index("6. **等待確認**") < PLAN.index("7. **先寫驗收測試**")
+
+
+def test_acceptance_tests_ask_before_edit():
+    assert "Edit(/tests/acceptance/**)" in _core_permissions()["ask"]
+    assert "Edit(/tests/acceptance/**)" not in _core_permissions()["deny"]
