@@ -24,7 +24,10 @@
       "Read(**/*.key)",
       "Edit(**/.env)",
       "Edit(**/*.pem)",
-      "Edit(**/*.key)"
+      "Edit(**/*.key)",
+      "Edit(.claude/hooks/**)",
+      "Edit(.claude/settings.json)",
+      "Edit(scripts/verify.py)"
     ]
   },
   "hooks": {
