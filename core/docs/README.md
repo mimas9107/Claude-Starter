@@ -37,6 +37,8 @@
 | [security/sandbox-policy.md](security/sandbox-policy.md) | sandbox 涵蓋範圍、平台相容性、可選設定 |
 | [agents/agent-task-contract.md](agents/agent-task-contract.md) | 委派 subagent 的輸入欄位與回報共通欄位 |
 | [agents/delegation-guidelines.md](agents/delegation-guidelines.md) | 平行分工規則、何時用哪個 agent |
+| [agents/project-instructions.md](agents/project-instructions.md) | 雲端版委派：Project instructions 與派工範本 |
+| `guides/cloud-environment.md`（由技術棧提供，可能不存在） | 雲端 session 的環境設定、各執行位置的防護 |
 | [integrations/mcp/overview.md](integrations/mcp/overview.md) | MCP integration 概觀與可用清單（皆為可選） |
 | [integrations/mcp/security.md](integrations/mcp/security.md) | MCP 來源審查、權限、secret、prompt injection |
 | [integrations/mcp/setup.md](integrations/mcp/setup.md) | MCP 安裝、scope、移除 |

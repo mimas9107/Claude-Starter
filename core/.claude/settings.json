@@ -12,7 +12,8 @@
       "Bash(ls:*)",
       "Read(./**/.env.example)",
       "Edit(./**/.env.example)",
-      "Write(./**/.env.example)"
+      "Write(./**/.env.example)",
+      "Bash(sh scripts/check.sh)"
     ],
     "ask": [
       "Bash(uv add:*)",
@@ -48,7 +49,8 @@
       "Bash(gh workflow run:*)",
       "Bash(gh pr close:*)",
       "Bash(gh issue close:*)",
-      "Bash(gh issue delete:*)"
+      "Bash(gh issue delete:*)",
+      "Edit(/tests/acceptance/**)"
     ],
     "deny": [
       "Read(**/.env)",
@@ -68,7 +70,21 @@
       "Bash(git add .)",
       "Bash(git add --all)",
       "Bash(git commit -a:*)",
-      "Bash(git commit -am:*)"
+      "Bash(git commit -am:*)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/settings.local.json)",
+      "Edit(/scripts/check.sh)",
+      "Edit(/.github/workflows/**)",
+      "Edit(/.github/CODEOWNERS)",
+      "Bash(git * --hard*)",
+      "Bash(git checkout -- *)",
+      "Bash(git restore *)",
+      "Bash(git stash drop *)",
+      "Bash(git stash clear*)",
+      "Bash(git clean *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh api *merge*)"
     ]
   },
   "hooks": {
@@ -88,6 +104,17 @@
           {
             "type": "command",
             "command": "sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run_hook.sh guard protect_files.py"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run_hook.sh soft stop_check.py",
+            "timeout": 600
           }
         ]
       }

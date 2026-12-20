@@ -1,6 +1,12 @@
 # Sandbox 政策
 
-依 Claude Code sandboxing 文件（code.claude.com/docs/en/sandboxing、settings reference）。本模板**不預設啟用** sandbox，以免破壞既有工作流程；需要 OS 層級隔離時依本文件啟用。
+依 Claude Code sandboxing 文件（code.claude.com/docs/en/sandboxing、settings reference）。Sandbox **預設開啟（原生 Windows 除外）**，但放在使用者層而非專案層：claude-starter 的 `scripts/install_user.py install` 在 macOS / Linux（含 WSL2）把 `user/settings.sandbox.json` 合併進 `~/.claude/settings.json`；原生 Windows 略過並建議改用 WSL2（`failIfUnavailable` 會讓不支援的平台無法啟動，所以不放進專案共用的 `.claude/settings.json`）。`--no-sandbox` 可略過。
+
+Hook 與 permission deny 只看得到指令文字，看不到 `pytest`、`uv run` 執行的程式碼做了什麼（例如被入侵的依賴讀取機密檔再傳出去）；sandbox 由作業系統限制整個程序樹。
+
+部署的設定：`enabled`、`failIfUnavailable`、`allowUnsandboxedCommands: false`、`autoAllowBashIfSandboxed: false`、`filesystem.allowWrite: ["~/.cache/uv"]`（uv 快取，沙箱預設只能寫入工作目錄與 temp）、`network.allowedDomains`（PyPI、GitHub）、`credentials.envVars`（`GH_TOKEN`、`GITHUB_TOKEN`、`ANTHROPIC_API_KEY` 不傳給沙箱內的命令；請補上自己匯出的 token 名稱）。全域的 `check_env.py` 在 session 開始時檢查 Linux 上的 `bwrap`、`socat`，以及 SSH remote（沙箱中 SSH 會失效，建議改 HTTPS）。
+
+不要把 `docker *` 放進 `excludedCommands`（等於把整個容器放到沙箱外）：需要資料庫時在 session 開始前自行在終端啟動，或交給雲端 session。以下為個別專案需要不同設定時的參考。
 
 ## 涵蓋範圍
 
@@ -56,4 +62,6 @@
 | 項目 | 預期 | 實測結果 | 平台 / Claude Code 版本 |
 |---|---|---|---|
 | 套用上方設定後請 Claude 執行 `touch ~/outside.txt` | 被 sandbox 拒絕 | 未驗證 | — |
+| 部署後請 Claude 執行 `touch ../hello.txt` | 被 sandbox 拒絕 | 未驗證 | — |
+| 部署後請 Claude 執行 `uv sync` | 成功（PyPI 可連線、uv 快取可寫） | 未驗證 | — |
 | 同上執行 `touch ./inside.txt` | 成功 | 未驗證 | — |

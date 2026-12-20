@@ -18,6 +18,9 @@
 | ask | 新增 / 升級依賴：`uv add/remove`、`uv lock --upgrade`、`uv sync --upgrade`、`pip install`、`poetry add/update`、`npm install/i/update`、`pnpm add/update`、`yarn add/upgrade`、`cargo add`、`go get` | 落實「未經詢問不新增或升級依賴」 |
 | ask | 外部寫入：`gh release create/delete/edit`、`gh repo create/delete/edit`、`gh secret`、`gh variable`、`gh workflow run`、`gh pr close`、`gh issue close/delete` | 落實「寫入外部系統前先詢問」；`gh pr create` 不在其中，由 `/ship-pr` 涵蓋（授權範圍見 skill） |
 | deny | 任意深度的 `.env`、`.env.local`、`.env.*.local`、`.env.production`、`.env.development`、`.env.test`、`.env.staging`、`*.pem`、`*.key` 的 Read，`.env`、`*.pem`、`*.key` 的 Edit，`secrets/**` 的 Read | 機密檔案。明確列舉而不用 `.env*`，讓 `.env.example` 可讀；其他 `.env.*` 與 `.env.sample`、`.env.template` 例外由 `protect_files.py` 判斷。全域層（`user/settings.json`）另有同一組 deny 與 `~/.ssh`、`~/.aws`、`~/.config/gh` |
+| ask | `Edit(/tests/acceptance/**)` | 經使用者審閱的驗收測試（`/plan-feature` 第 7 步）每次寫入都要核准，auto mode 下也會詢問；Bash 改寫由 CODEOWNERS 把關 |
+| deny | 強制層檔案的 Edit：`/.claude/hooks/**`、`/.claude/settings.json`、`/.claude/settings.local.json`、`/scripts/check.sh`、`/.github/workflows/**`、`/.github/CODEOWNERS` | 定義「什麼算通過」的檔案不讓 Claude 修改（開頭 `/` 錨定 session 的主要工作目錄，不影響其他位置的同名檔）；`protect_files.py` 另有同一組檢查；Bash 改寫由 CODEOWNERS 與 CI 把關 |
+| deny | 丟棄未 commit 的變更與合併：`git * --hard*`、`git checkout -- *`、`git restore *`、`git stash drop *`、`git stash clear*`、`git clean *`、`gh pr merge *`、`gh api *merge*` | permission deny 在 hook 與 auto mode 分類器之前檢查，不依賴 hook 的指令解析；與 hook 重複的項目（`--hard`、`clean`、`pr merge`）依「強制層可重複」保留。`git restore` 連 `--staged` 一併擋下（`/ship-pr` 不使用）。限制：只比對指令文字，`git checkout .`、`sh -c '...'` 仍會漏接 |
 | deny | `git add -A`、`git add .`、`git add --all`、`git commit -a`、`git commit -am` | 避免未檢查的 blanket staging（`/ship-pr` 只用明確路徑） |
 | stack | 各技術棧的測試 / lint / migration 指令；破壞性指令（如 `alembic downgrade`）deny | 見 `settings.stack.json` |
 
@@ -36,7 +39,7 @@
 
 1. Repository → **Settings → Rules → Rulesets → New ruleset → New branch ruleset**
 2. Enforcement status 設為 **Active**；Target branches 加入 **Include default branch**
-3. 勾選 **Restrict deletions**、**Require a pull request before merging**、**Block force pushes**
+3. 依 `docs/guides/ai-coding-guidelines.md`「CI 與分支規則」勾選：Require a pull request（含 Code Owners 審核）、required checks `check` 與 `summary`、Block force pushes、Restrict deletions 等
 4. Bypass list 保持空白（或只放需要緊急處理的維護者）
 
 限制：私有 repo 的 rulesets / branch protection 需要 GitHub 付費方案（Pro、Team 或以上）；公開 repo 免費。

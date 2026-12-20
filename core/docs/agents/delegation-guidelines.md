@@ -1,6 +1,6 @@
 # Delegation Guidelines
 
-主對話何時委派、委派給誰、能不能平行。委派訊息格式見 [agent-task-contract.md](agent-task-contract.md)。
+主對話何時委派、委派給誰、能不能平行。委派訊息格式見 [agent-task-contract.md](agent-task-contract.md)；交給雲端 session 或 Project thread 時改用 [project-instructions.md](project-instructions.md)（雲端版委派）。
 
 ## 規則
 

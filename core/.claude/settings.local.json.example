@@ -1,5 +1,8 @@
 {
-  "_comment": "個人設定範例：複製為 .claude/settings.local.json（不進 git）。claude-starter --with-notify / --with-session-start 會自動產生已註冊的版本。",
+  "_comment": "個人設定範例：複製為 .claude/settings.local.json（不進 git）。claude-starter --with-notify / --with-session-start 會自動產生已註冊的版本。env.CLAUDE_STARTER_STOP_CHECK=1 讓本機也在 Claude 停下前執行 scripts/check.sh（預設只在雲端 session 執行）。",
+  "env": {
+    "CLAUDE_STARTER_STOP_CHECK": "1"
+  },
   "hooks": {
     "SessionStart": [
       {

@@ -35,6 +35,10 @@ OPTIONAL_HOOKS = {
     "session-start": ("session_start.py", "SessionStart"),
 }
 LOCAL_EXAMPLE = ".claude/settings.local.json.example"
+# stack 中複製到 .claude/<sub>/ 的子資料夾，與複製到專案根目錄的子資料夾（stack 名稱 → 目標路徑）
+CLAUDE_SUBDIRS = ("hooks", "skills", "agents", "rules")
+ROOT_SUBDIRS = {"scripts": "scripts", "github": ".github", "docs": "docs"}
+CODEOWNERS = ".github/CODEOWNERS"
 # 作業系統產生的雜物，不複製到目標專案
 JUNK_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini"}
 
@@ -289,6 +293,20 @@ def inject_review_scope(review_md: str, scope_file: Path) -> str:
     return SCOPE_BLOCK.sub(lambda _: block, review_md, count=1)
 
 
+def compose_codeowners(core_text: str, stack_file: Path) -> str:
+    """core 的 CODEOWNERS 後面接上 stack 的 codeowners.txt（去掉註解與空行）。"""
+    if not stack_file.exists():
+        return core_text
+    rules = [
+        line.rstrip()
+        for line in stack_file.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    if not rules:
+        return core_text
+    return core_text.rstrip("\n") + "\n" + "\n".join(rules) + "\n"
+
+
 def _gitignore_paragraphs(text: str):
     """切成 [(註解, 規則)]：空行或「規則之後出現的註解」開始新段落。"""
     paragraphs, comments, rules = [], [], []
@@ -449,7 +467,7 @@ def apply(stack: str, target_dir: str, force: bool, optional=()) -> int:
         CORE,
         target,
         force,
-        skip={"CLAUDE.base.md", "REVIEW.md", ".claude/settings.json", ".gitignore"}
+        skip={"CLAUDE.base.md", "REVIEW.md", ".claude/settings.json", ".gitignore", CODEOWNERS}
         | {f".claude/hooks/{script}" for script, _ in OPTIONAL_HOOKS.values()},
     )
     for f in copied:
@@ -471,6 +489,13 @@ def apply(stack: str, target_dir: str, force: bool, optional=()) -> int:
         (CORE / "REVIEW.md").read_text(encoding="utf-8"), stack_dir / "review-scope.txt"
     )
     write_if_allowed(target / "REVIEW.md", review_md, force, "REVIEW.md")
+
+    # 2c. CODEOWNERS：core 的強制層路徑 + stack 的 codeowners.txt
+    if (CORE / CODEOWNERS).exists():
+        codeowners = compose_codeowners(
+            (CORE / CODEOWNERS).read_text(encoding="utf-8"), stack_dir / "codeowners.txt"
+        )
+        write_if_allowed(target / CODEOWNERS, codeowners, force, CODEOWNERS)
 
     # 3. 合併 settings.json
     settings = json.loads((CORE / ".claude" / "settings.json").read_text(encoding="utf-8"))
@@ -500,19 +525,25 @@ def apply(stack: str, target_dir: str, force: bool, optional=()) -> int:
         install_optional_hooks(target, optional, force)
 
     # 4. 複製 stack 的 hooks / skills / agents / rules（rules 為路徑範圍規則，放到 .claude/rules/）
-    for sub in ("hooks", "skills", "agents", "rules"):
+    destinations = [(sub, f".claude/{sub}") for sub in CLAUDE_SUBDIRS]
+    destinations += list(ROOT_SUBDIRS.items())
+    for sub, dest in destinations:
         src = stack_dir / sub
         if src.is_dir():
-            c, s = copy_tree(src, target / ".claude" / sub, force)
+            c, s = copy_tree(src, target / dest, force)
             for f in c:
-                print(f"  複製：.claude/{sub}/{f}")
+                print(f"  複製：{dest}/{f}")
             for f in s:
-                print(f"  略過（已存在）：.claude/{sub}/{f}")
+                print(f"  略過（已存在）：{dest}/{f}")
 
-    # hooks 設為可執行
+    # hooks 與 scripts/*.sh 設為可執行
     hooks_dir = target / ".claude" / "hooks"
-    if hooks_dir.is_dir():
-        for h in hooks_dir.glob("*.py"):
+    executables = list(hooks_dir.glob("*.py")) if hooks_dir.is_dir() else []
+    scripts_dir = target / "scripts"
+    if scripts_dir.is_dir() and (stack_dir / "scripts").is_dir():
+        executables += [scripts_dir / p.name for p in (stack_dir / "scripts").glob("*.sh")]
+    for h in executables:
+        if h.is_file():
             h.chmod(h.stat().st_mode | 0o111)
 
     # 5. .gitignore：合併 core 與 stack 的規則，只追加目標專案缺少的行
@@ -538,11 +569,14 @@ def apply(stack: str, target_dir: str, force: bool, optional=()) -> int:
     print(
         "  1. 編輯 CLAUDE.md、REVIEW.md、docs/guides/ai-coding-guidelines.md，替換 <...> 佔位內容"
     )
-    print("  2. 確認 REVIEW.md 的 review-scope 符合專案目錄")
+    print(
+        "  2. 確認 REVIEW.md 的 review-scope 符合專案目錄；把 .github/CODEOWNERS 的 @<owner> 換成實際帳號"
+    )
     print("  3. 在專案中啟動 claude，執行 /init 補充並人工審核")
     print("  4. 執行 /hooks 確認 hooks 已載入")
     print(
-        "  5. GitHub PR review：repo secrets 設定 CLAUDE_CODE_OAUTH_TOKEN；要擋合併就把 summary 設為 required check"
+        "  5. GitHub：設定 branch ruleset（required checks：check、summary；Require review from Code Owners），"
+        "PR review 需在 repo secrets 設定 CLAUDE_CODE_OAUTH_TOKEN"
     )
     return 0
 

@@ -1,7 +1,9 @@
 """模板結構驗證：JSON 可解析、skill frontmatter、CLAUDE.base.md marker、docs 索引連結。"""
 
 import json
+import os
 import re
+import sys
 
 import pytest
 from conftest import REPO, cli
@@ -187,3 +189,97 @@ BUILTIN_NAMES = {
 def test_skill_names_do_not_shadow_builtins():
     clashes = [p.relative_to(REPO).as_posix() for p in SKILL_DIRS if p.name in BUILTIN_NAMES]
     assert not clashes, clashes
+
+
+STACK_DIRS = sorted(p for p in (REPO / "stacks").iterdir() if p.is_dir())
+
+
+@pytest.mark.parametrize("stack", STACK_DIRS, ids=lambda p: p.name)
+def test_stack_check_script(stack):
+    """每個 stack 提供 scripts/check.sh：Quality Gate 唯一入口，必須是 LF 且可執行。"""
+    script = stack / "scripts" / "check.sh"
+    assert script.is_file()
+    data = script.read_bytes()
+    assert data.startswith(b"#!/bin/sh\n")
+    assert b"\r" not in data
+    assert "*.sh text eol=lf" in (stack / "scripts" / ".gitattributes").read_text(encoding="utf-8")
+    if sys.platform != "win32":
+        assert os.stat(script).st_mode & 0o100
+
+
+def test_template_check_script_blocks():
+    text = (REPO / "stacks" / "_template" / "scripts" / "check.sh").read_text(encoding="utf-8")
+    assert "BLOCKED" in text and "exit 1" in text
+
+
+def test_stop_hook_registered():
+    settings = json.loads((REPO / "core" / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    hooks = [h for e in settings["hooks"]["Stop"] for h in e["hooks"]]
+    assert [h["command"].rsplit(" ", 2)[1:] for h in hooks] == [["soft", "stop_check.py"]]
+    assert hooks[0]["timeout"] >= 600
+    assert "Bash(sh scripts/check.sh)" in settings["permissions"]["allow"]
+    assert _optional_hooks_example()["env"] == {"CLAUDE_STARTER_STOP_CHECK": "1"}
+
+
+ENFORCEMENT_DENY = [
+    "Edit(/.claude/hooks/**)",
+    "Edit(/.claude/settings.json)",
+    "Edit(/.claude/settings.local.json)",
+    "Edit(/scripts/check.sh)",
+    "Edit(/.github/workflows/**)",
+    "Edit(/.github/CODEOWNERS)",
+]
+
+
+def test_enforcement_files_denied():
+    """定義「什麼算通過」的檔案：Claude 不可用檔案工具修改（開頭 / 錨定專案根目錄）。"""
+    settings = json.loads((REPO / "core" / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    deny = settings["permissions"]["deny"]
+    for rule in ENFORCEMENT_DENY:
+        assert rule in deny, rule
+
+
+def test_codeowners_covers_enforcement_layer():
+    text = (REPO / "core" / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
+    paths = [line.split()[0] for line in text.splitlines() if line and not line.startswith("#")]
+    for required in ("/.github/", "/.claude/", "/scripts/check.sh", "/tests/acceptance/"):
+        assert required in paths, required
+    assert all(
+        line.split()[1] == "@<owner>" for line in text.splitlines() if line and line[0] == "/"
+    )
+
+
+@pytest.mark.parametrize("stack", STACK_DIRS, ids=lambda p: p.name)
+def test_stack_codeowners(stack):
+    text = (stack / "codeowners.txt").read_text(encoding="utf-8")
+    rules = [line for line in text.splitlines() if line.strip() and not line.startswith("#")]
+    assert all(line.startswith("/") and line.split()[1] == "@<owner>" for line in rules), rules
+
+
+DISCARD_DENY = [
+    "Bash(git * --hard*)",
+    "Bash(git checkout -- *)",
+    "Bash(git restore *)",
+    "Bash(git stash drop *)",
+    "Bash(git stash clear*)",
+    "Bash(git clean *)",
+    "Bash(gh pr merge *)",
+    "Bash(gh api *merge*)",
+]
+
+
+def test_discard_and_merge_denied():
+    """丟棄未 commit 變更、合併 PR：permission deny 不依賴 hook 的指令解析。"""
+    settings = json.loads((REPO / "core" / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    deny = settings["permissions"]["deny"]
+    for rule in DISCARD_DENY:
+        assert rule in deny, rule
+    assert not [r for r in settings["permissions"]["ask"] if r.startswith("Bash(git restore")]
+
+
+def test_ship_pr_does_not_need_denied_git_commands():
+    text = (REPO / "core" / ".claude" / "skills" / "ship-pr" / "SKILL.md").read_text(
+        encoding="utf-8"
+    )
+    for word in ("git restore", "git checkout --", "git stash", "gh pr merge"):
+        assert word not in text, word

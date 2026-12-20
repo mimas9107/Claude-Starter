@@ -10,11 +10,11 @@
 - <這次明確不做的事>
 
 ## 驗收條件
-<每條用「情境 → 操作 → 預期結果」，預期結果要有明確的值；驗證方式填 `自動：<測試路徑::名稱>` 或 `手動：<步驟>（無法自動化原因）`>
+<每條用「情境 → 操作 → 預期結果」，預期結果要有明確的值；驗證方式填 `自動：tests/acceptance/<slug>/<測試路徑::名稱>`（實作前先寫好並經使用者審閱，見 `/plan-feature`） 或 `手動：<步驟>（無法自動化原因）`>
 
 | # | 情境 → 操作 → 預期結果 | 驗證方式 | 狀態 |
 |---|---|---|---|
-| AC1 | 庫存為 0 時 → `POST /orders {sku:"A1", qty:1}` → 回傳 409，`body.code = "OUT_OF_STOCK"`，庫存不變 | 自動：`tests/test_orders.py::test_out_of_stock_returns_409` | [ ] |
+| AC1 | 庫存為 0 時 → `POST /orders {sku:"A1", qty:1}` → 回傳 409，`body.code = "OUT_OF_STOCK"`，庫存不變 | 自動：`tests/acceptance/orders/test_orders.py::test_out_of_stock_returns_409` | [ ] |
 | AC2 | | | [ ] |
 
 ## 設計

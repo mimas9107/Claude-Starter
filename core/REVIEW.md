@@ -64,5 +64,5 @@ exclude: yarn.lock
 
 - 新邏輯有對應測試，測試真的驗證行為，而且不依賴外部服務或實機
 - 改了欄位、規格、測試流程或架構時，有依 `docs/guides/ai-coding-guidelines.md` §6 同步更新對應文件
-- 沒有用 `print` 取代 logging；沒有新增未說明的依賴
+- 沒有新增未說明的依賴
 - 沒有把機密、產生的資料或大型二進位檔加進 git

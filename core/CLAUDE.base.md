@@ -17,7 +17,7 @@
 - 型別：`<type check command>`
 - 單元測試：`<unit test command>`（單一：`<single test command>`）
 - 整合測試：`<integration test command>`（需要的外部資源，例如本地 DB）
-- 完整驗證：`<full verification command>`
+- 完整驗證：`sh scripts/check.sh`（唯一入口，Stop hook、verifier、CI 共用；內容：<full verification command>）
 
 ## 目錄
 - `<dir>/`：<用途；有禁止修改或特殊規則的目錄寫在這裡>
@@ -34,6 +34,8 @@
 | PR review 規則（`/review-changes` 與 GitHub review 共用） | `REVIEW.md` |
 | 權限、sandbox、hook 的安全定位與限制 | `docs/security/security-model.md`、`.claude/hooks/README.md` |
 | commit、push、開 PR（授權範圍與流程） | `/ship-pr`（`.claude/skills/ship-pr/SKILL.md`） |
+| 實際啟動應用驗證、手動驗收條件 | `/verify-app`（`.claude/skills/verify-app/SKILL.md`） |
+| 交給雲端 session 或 Project thread | `docs/agents/project-instructions.md`、`docs/guides/cloud-environment.md`（技術棧提供） |
 | **新增或搬移任何文件** | 先看 `docs/README.md`「目錄與放置規則」：依用途放子資料夾、kebab-case、不放 `docs/` 根目錄，並更新索引與本表 |
 
 ## 核心規則
@@ -45,7 +47,7 @@
 - 不讀取、不修改 `.env`、`.env.*`、`*.pem`、`*.key`、`secrets/`、`~/.ssh`、`~/.aws` 等機密（`.env.example`、`.env.sample`、`.env.template` 例外：可讀寫，新增設定項時同步更新，只放佔位值）
 - 未經詢問不新增或升級依賴，不手動編輯 lockfile
 - 預設不啟用 MCP；需要時參考 `docs/integrations/mcp/`，只使用 readonly 範例，憑證放在環境變數，不要寫進 `.mcp.json`
-- 用 logging 不用 print；不加多餘註解與沒被要求的功能
+- 不加多餘註解與沒被要求的功能
 
 ## Git
 - 分支 `feat/`、`fix/`、`chore/<主題>`；不可直接 push 到 main，一律開 PR
@@ -56,7 +58,7 @@
 
 ## 工作方式
 - 檢查指令以「Quality Gate」為唯一來源；缺少工具或指令仍是佔位時回報 BLOCKED，不可略過或視為通過
-- 完成前交給 verifier subagent 執行 Quality Gate；Status 為 PASS 才算完成，FAIL 時修正後重新驗證；依 `docs/guides/ai-coding-guidelines.md` §7 格式回報
+- `scripts/check.sh` 通過才算完成（Stop hook 與 CI 會檢查）；宣稱完成前交給 verifier subagent 執行 Quality Gate 並回報證據，Status 為 PASS 才算完成，FAIL 時修正後重新驗證；依 `docs/guides/ai-coding-guidelines.md` §7 格式回報
 - 長任務開始時讀 `docs/progress.md`，告一段落用 `/progress` 更新；大範圍搜尋交給 researcher subagent
 - 大範圍查第三方套件原始碼（`.venv/`、`node_modules/` 等）交給 researcher subagent，只回傳結論；主對話不自己逐檔閱讀
 - 委派 subagent 依 `docs/agents/`：委派格式見 task contract，平行與選用規則見 delegation guidelines

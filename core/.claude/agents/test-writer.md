@@ -22,6 +22,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 - 測試行為，不測實作細節；一個測試只驗證一件事。
 - 測試名稱要描述情境，例如 `test_create_order_with_insufficient_stock_returns_409`。
 - 不要為了讓測試通過而放寬斷言或加 skip。
+- 不修改 `tests/acceptance/`：那是使用者審過的驗收測試（`/plan-feature` 第 7 步），寫入會詢問使用者。認為驗收測試有誤時停下並說明理由。
 
 ## 回報
 - 新增了哪些測試

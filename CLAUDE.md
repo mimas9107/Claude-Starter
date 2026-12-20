@@ -31,7 +31,7 @@
 ## 新增技術棧
 1. `cp -r stacks/_template stacks/<new-stack>`
 2. 填 `CLAUDE.stack.md`：與 base 同名的 `##` 段落（「環境與指令」「Quality Gate」「目錄」）會取代佔位，其他段落插入 `@@STACK@@`；不要用 base 已有的其他標題（例如「工作方式」），否則會整段取代
-3. `settings.stack.json`（allow、deny、hooks）、`review-scope.txt`、`gitignore`
+3. `settings.stack.json`（allow、deny、hooks）、`review-scope.txt`、`codeowners.txt`、`gitignore`、`scripts/check.sh`（Quality Gate 唯一入口，複製到專案根目錄）、`github/workflows/ci.yml`（複製到 `.github/`）
 4. 選用：`hooks/`、`skills/`、`agents/`、`rules/`（路徑範圍規則，frontmatter 寫 `paths`），會複製到專案的 `.claude/` 下
 5. 跑 verify；`tests/test_stack_rules.py` 會檢查 rules 的 frontmatter 與 stack agent 為唯讀
 

@@ -23,6 +23,16 @@ EXISTING = {
 }
 
 
+@pytest.fixture(autouse=True)
+def fake_user_home(tmp_path, monkeypatch):
+    """沙箱的 allowWrite（~/.cache/uv）會被建立：把家目錄指到 tmp，不碰真實環境。"""
+    user_home = tmp_path / "user-home"
+    user_home.mkdir()
+    monkeypatch.setenv("HOME", str(user_home))
+    monkeypatch.setenv("USERPROFILE", str(user_home))
+    return user_home
+
+
 @pytest.fixture
 def home(tmp_path):
     h = tmp_path / ".claude"
@@ -174,3 +184,123 @@ def test_missing_workspace_source(home, tmp_path, monkeypatch):
 
 def test_missing_workspace(home, tmp_path, fake_workspace_src):
     assert run(home, "--workspace", str(tmp_path / "nope")) == 1
+
+
+# ---- autoMode ----
+
+USER_AUTO = json.loads((REPO / "user" / "settings.json").read_text(encoding="utf-8"))["autoMode"]
+
+
+def test_user_auto_mode_lists_start_with_defaults():
+    assert set(USER_AUTO) == set(iu.AUTO_MODE_LISTS)
+    for key in iu.AUTO_MODE_LISTS:
+        assert USER_AUTO[key][0] == "$defaults", key
+
+
+def test_auto_mode_merged_on_fresh_settings(home):
+    run(home)
+    auto = settings(home)["autoMode"]
+    assert auto == USER_AUTO
+
+
+def test_auto_mode_keeps_existing_and_adds_defaults(tmp_path):
+    h = tmp_path / ".claude"
+    existing = dict(
+        EXISTING,
+        autoMode={
+            "environment": ["Trusted bucket: s3://mine"],
+            "hard_deny": ["$defaults", "Never touch prod"],
+            "classifyAllShell": True,
+        },
+    )
+    write(h / "settings.json", json.dumps(existing))
+    run(h)
+    auto = settings(h)["autoMode"]
+    for key in iu.AUTO_MODE_LISTS:
+        assert auto[key][0] == "$defaults", key
+        assert auto[key].count("$defaults") == 1, key
+        for item in USER_AUTO[key]:
+            assert item in auto[key], (key, item)
+    assert auto["environment"][1] == "Trusted bucket: s3://mine"
+    assert "Never touch prod" in auto["hard_deny"]
+    assert auto["classifyAllShell"] is True
+    first = settings(h)
+    assert iu.planned_changes(PY, h) == []
+    run(h)
+    assert settings(h) == first
+
+
+def test_auto_mode_drift_detected(home):
+    run(home)
+    s = settings(home)
+    s["autoMode"]["hard_deny"] = ["Never merge pull requests"]
+    (home / "settings.json").write_text(json.dumps(s), encoding="utf-8")
+    assert [t for t, _, _ in iu.planned_changes(PY, home)] == [home / "settings.json"]
+
+
+# ---- 沙箱（依平台） ----
+
+SANDBOX = json.loads((REPO / "user" / "settings.sandbox.json").read_text(encoding="utf-8"))[
+    "sandbox"
+]
+
+
+@pytest.mark.parametrize("platform,expected", [("darwin", True), ("linux", True), ("win32", False)])
+def test_sandbox_by_platform(home, monkeypatch, capsys, platform, expected):
+    monkeypatch.setattr(iu.sys, "platform", platform)
+    assert run(home) == 0
+    s = settings(home)
+    assert ("sandbox" in s) is expected
+    if expected:
+        assert s["sandbox"] == SANDBOX
+    else:
+        assert "WSL2" in capsys.readouterr().out
+    state = json.loads((home / iu.STATE_FILE).read_text(encoding="utf-8"))
+    assert state["sandbox"] is expected
+    assert iu.drift(home) == []
+
+
+def test_sandbox_creates_allow_write_dirs(home, monkeypatch, fake_user_home):
+    monkeypatch.setattr(iu.sys, "platform", "linux")
+    run(home)
+    assert (fake_user_home / ".cache" / "uv").is_dir()
+
+
+def test_no_sandbox_flag(home, monkeypatch):
+    monkeypatch.setattr(iu.sys, "platform", "darwin")
+    run(home, "--no-sandbox")
+    assert "sandbox" not in settings(home)
+    assert iu.drift(home) == []
+
+
+def test_sandbox_merge_keeps_existing(tmp_path, monkeypatch):
+    monkeypatch.setattr(iu.sys, "platform", "darwin")
+    h = tmp_path / ".claude"
+    existing = dict(
+        EXISTING,
+        sandbox={
+            "enabled": False,
+            "excludedCommands": ["docker compose *"],
+            "network": {"allowedDomains": ["example.com"]},
+        },
+    )
+    write(h / "settings.json", json.dumps(existing))
+    run(h)
+    sb = settings(h)["sandbox"]
+    assert sb["enabled"] is True and sb["failIfUnavailable"] is True
+    assert sb["excludedCommands"] == ["docker compose *"]
+    assert sb["network"]["allowedDomains"][0] == "example.com"
+    assert set(SANDBOX["network"]["allowedDomains"]) <= set(sb["network"]["allowedDomains"])
+    assert sb["credentials"]["envVars"] == SANDBOX["credentials"]["envVars"]
+    first = settings(h)
+    run(h)
+    assert settings(h) == first
+
+
+def test_sandbox_file_shape():
+    assert SANDBOX["enabled"] is True
+    assert SANDBOX["allowUnsandboxedCommands"] is False
+    assert SANDBOX["failIfUnavailable"] is True
+    assert SANDBOX["autoAllowBashIfSandboxed"] is False
+    assert all(e["mode"] == "deny" for e in SANDBOX["credentials"]["envVars"])
+    assert "excludedCommands" not in SANDBOX  # 不把 docker 等整個放到沙箱外

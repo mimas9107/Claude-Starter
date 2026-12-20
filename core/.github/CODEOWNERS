@@ -1,0 +1,8 @@
+# 強制層檔案的變更需要 code owner 核准（在 branch ruleset 勾選 Require review from Code Owners 才生效）。
+# 把 @<owner> 換成你的 GitHub 使用者或團隊後才會生效；技術棧的專屬檔案接在最後。
+/.github/            @<owner>
+/.claude/            @<owner>
+/scripts/check.sh    @<owner>
+/tests/acceptance/   @<owner>
+/REVIEW.md           @<owner>
+/CLAUDE.md           @<owner>

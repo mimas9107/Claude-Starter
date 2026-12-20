@@ -14,6 +14,14 @@ REAL_FILES = [
     ".claude/hooks/block_dangerous_bash.py",
     ".claude/hooks/protect_files.py",
     ".claude/hooks/ruff_format.py",
+    ".claude/hooks/stop_check.py",
+    "scripts/check.sh",
+    ".github/workflows/ci.yml",
+    ".github/workflows/claude-code-review.yml",
+    ".github/CODEOWNERS",
+    ".claude/skills/verify-app/SKILL.md",
+    "docs/agents/project-instructions.md",
+    "docs/guides/cloud-environment.md",
     ".claude/settings.local.json.example",
     ".claude/skills/plan-feature/SKILL.md",
     ".claude/skills/progress/SKILL.md",
@@ -48,7 +56,7 @@ def hook_commands(settings):
     for entries in settings["hooks"].values():
         for entry in entries:
             for h in entry["hooks"]:
-                yield entry["matcher"], h
+                yield entry.get("matcher"), h
 
 
 LAUNCHER = 'sh "$CLAUDE_PROJECT_DIR"/.claude/hooks/run_hook.sh '
@@ -149,6 +157,56 @@ def test_hook_commands_platform_independent(tmp_path, monkeypatch, platform):
     for _, h in hook_commands(settings):
         hook_script(h)
         assert "python" not in h["command"], h["command"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX 執行權限")
+def test_check_script_executable(real_target):
+    script = real_target / "scripts" / "check.sh"
+    assert os.stat(script).st_mode & 0o100
+    assert script.read_bytes().count(b"\r") == 0
+    assert "*.sh text eol=lf" in (real_target / "scripts" / ".gitattributes").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_stop_hook_registered(real_target):
+    settings = json.loads((real_target / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    commands = [h["command"] for e in settings["hooks"]["Stop"] for h in e["hooks"]]
+    assert commands == [LAUNCHER + "soft stop_check.py"]
+
+
+def test_stack_scripts_not_overwritten(fake_templates, tmp_path):
+    write(fake_templates / "stacks" / "demo" / "scripts" / "check.sh", "#!/bin/sh\nexit 0\n")
+    target = tmp_path / "proj"
+    write(target / "scripts" / "check.sh", "custom\n")
+    assert cli.main(["--target", str(target)]) == 0
+    assert (target / "scripts" / "check.sh").read_text(encoding="utf-8") == "custom\n"
+    assert cli.main(["--target", str(target), "--force"]) == 0
+    assert (target / "scripts" / "check.sh").read_text(encoding="utf-8") == "#!/bin/sh\nexit 0\n"
+
+
+def test_codeowners_composed(real_target):
+    text = (real_target / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
+    core = (REPO / "core" / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
+    assert text.startswith(core)
+    assert text.rstrip().endswith("/pyproject.toml      @<owner>")
+    assert "接在 core" not in text  # stack 檔的註解不複製
+
+
+def test_codeowners_without_stack_file(fake_templates, tmp_path):
+    write(fake_templates / "core" / ".github" / "CODEOWNERS", "/.claude/ @<owner>\n")
+    target = tmp_path / "proj"
+    assert cli.main(["--target", str(target)]) == 0
+    assert (target / ".github" / "CODEOWNERS").read_text(encoding="utf-8") == "/.claude/ @<owner>\n"
+
+
+def test_stack_docs_do_not_overwrite_core_docs(fake_templates, tmp_path):
+    write(fake_templates / "stacks" / "demo" / "docs" / "guides" / "extra.md", "stack\n")
+    write(fake_templates / "stacks" / "demo" / "docs" / "README.md", "stack readme\n")
+    target = tmp_path / "proj"
+    assert cli.main(["--target", str(target)]) == 0
+    assert (target / "docs" / "guides" / "extra.md").read_text(encoding="utf-8") == "stack\n"
+    assert (target / "docs" / "README.md").read_text(encoding="utf-8") == "docs\n"
 
 
 def test_launcher_files_copied(real_target):

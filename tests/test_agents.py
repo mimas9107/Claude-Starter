@@ -226,3 +226,14 @@ def test_third_party_source_delegated_to_researcher():
     assert "大範圍查第三方套件原始碼" in base
     assert "交給 researcher subagent，只回傳結論" in base
     assert "第三方套件原始碼" in frontmatter(load("researcher"))["description"]
+
+
+def test_test_writer_leaves_acceptance_tests_alone():
+    text = (AGENTS / "test-writer.md").read_text(encoding="utf-8")
+    assert "不修改 `tests/acceptance/`" in text
+
+
+def test_verifier_checks_acceptance_tests_unchanged():
+    assert "test: add acceptance tests" in VERIFIER
+    assert "git diff <該 commit> -- tests/acceptance/" in VERIFIER
+    assert "驗收測試在審閱 commit 之後被修改" in VERIFIER
