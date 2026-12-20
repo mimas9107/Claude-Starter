@@ -4,7 +4,7 @@
 
 Hook 與 permission deny 只看得到指令文字，看不到 `pytest`、`uv run` 執行的程式碼做了什麼（例如被入侵的依賴讀取機密檔再傳出去）；sandbox 由作業系統限制整個程序樹。
 
-部署的設定：`enabled`、`failIfUnavailable`、`allowUnsandboxedCommands: false`、`autoAllowBashIfSandboxed: false`、`filesystem.allowWrite: ["~/.cache/uv"]`（uv 快取，沙箱預設只能寫入工作目錄與 temp）、`network.allowedDomains`（PyPI、GitHub）、`credentials.envVars`（`GH_TOKEN`、`GITHUB_TOKEN`、`ANTHROPIC_API_KEY` 不傳給沙箱內的命令；請補上自己匯出的 token 名稱）。全域的 `check_env.py` 在 session 開始時檢查 Linux 上的 `bwrap`、`socat`，以及 SSH remote（沙箱中 SSH 會失效，建議改 HTTPS）。
+部署的設定：`enabled`、`failIfUnavailable`、`allowUnsandboxedCommands: false`、`autoAllowBashIfSandboxed: false`、`filesystem.allowWrite: ["~/.cache/uv", "~/.local/share/uv"]`（uv 快取與 uv 管理的 Python；沙箱預設只能寫入工作目錄與 temp）、`network.allowedDomains`（PyPI、GitHub，以及 uv 下載 Python 時 GitHub releases 轉址到的 `objects.githubusercontent.com`、`release-assets.githubusercontent.com`）、`credentials.envVars`（`GH_TOKEN`、`GITHUB_TOKEN`、`ANTHROPIC_API_KEY` 不傳給沙箱內的命令；請補上自己匯出的 token 名稱）。`failIfUnavailable` 在不支援的環境會讓 Claude Code 無法啟動（SessionStart hook 也不會執行），所以 `install_user.py` 部署前先檢查：Linux 缺 `bwrap` 或 `socat`、WSL1 時略過並印出原因，安裝後重跑 `install`。全域的 `check_env.py` 在 session 開始時再檢查一次 `bwrap`、`socat`（之後被移除的情況），以及 SSH remote（沙箱中 SSH 會失效，建議改 HTTPS）。
 
 不要把 `docker *` 放進 `excludedCommands`（等於把整個容器放到沙箱外）：需要資料庫時在 session 開始前自行在終端啟動，或交給雲端 session。以下為個別專案需要不同設定時的參考。
 

@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import subprocess
 
 import pytest
 from conftest import REPO, run_hook, write
@@ -119,3 +120,54 @@ def test_cwd_fallback(tmp_path, project):
     del env["CLAUDE_PROJECT_DIR"]
     r = run_hook(HOOK, dict(PAYLOAD, cwd=str(project)), env=env)
     assert r.returncode == 2
+
+
+def test_missing_check_script_gives_up_after_max_tries(tmp_path, project):
+    """缺少 check.sh 也計入次數，否則 Claude 永遠停不下來。"""
+    env = env_for(tmp_path, project, CLAUDE_CODE_REMOTE="true")
+    codes = [run_hook(HOOK, PAYLOAD, env=env).returncode for _ in range(3)]
+    assert codes == [2, 2, 2]
+    r = run_hook(HOOK, PAYLOAD, env=env)
+    assert r.returncode == 0
+    assert "systemMessage" in json.loads(r.stdout)
+
+
+def test_unwritable_counter_allows_stop(tmp_path, project):
+    """計數檔寫不進去就無法保證會停，直接放行並提醒。"""
+    check_script(project, "exit 1")
+    env = env_for(tmp_path, project, CLAUDE_STARTER_STOP_CHECK="1")
+    blocker = tmp_path / "temp" / "claude-starter-stop-abc-123.tries"
+    blocker.mkdir()  # 同名資料夾：read 回 0、write 失敗
+    r = run_hook(HOOK, PAYLOAD, env=env)
+    assert r.returncode == 0
+    assert "systemMessage" in json.loads(r.stdout)
+
+
+needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="需要 git")
+
+ECHO_FLAG = 'echo "skip=${CLAUDE_STARTER_SKIP_ACCEPTANCE:-0}"; exit 1'
+
+
+def git(project, *args):
+    subprocess.run(["git", *args], cwd=project, check=True, capture_output=True)
+
+
+@needs_git
+def test_pending_acceptance_tests_are_skipped(tmp_path, project):
+    """tests/acceptance/ 未 commit（等待審閱）時，要求 check.sh 排除驗收測試。"""
+    git(project, "init", "-q")
+    check_script(project, ECHO_FLAG)
+    write(project / "tests" / "acceptance" / "orders" / "test_orders.py", "def test_x(): pass\n")
+    r = run_hook(HOOK, PAYLOAD, env=env_for(tmp_path, project, CLAUDE_CODE_REMOTE="true"))
+    assert "skip=1" in r.stderr
+
+
+@needs_git
+def test_committed_acceptance_tests_run(tmp_path, project):
+    git(project, "init", "-q")
+    check_script(project, ECHO_FLAG)
+    write(project / "tests" / "acceptance" / "orders" / "test_orders.py", "def test_x(): pass\n")
+    git(project, "add", "--", "tests")
+    git(project, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x")
+    r = run_hook(HOOK, PAYLOAD, env=env_for(tmp_path, project, CLAUDE_CODE_REMOTE="true"))
+    assert "skip=0" in r.stderr

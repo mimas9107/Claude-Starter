@@ -1,15 +1,22 @@
 {
-  "_comment": "OS 沙箱設定：install_user.py 只在 macOS / Linux（含 WSL2）合併進 ~/.claude/settings.json；原生 Windows 沒有沙箱，failIfUnavailable 會讓 Claude Code 無法啟動，所以不寫入。--no-sandbox 可略過。純量值以本檔為準，清單取聯集。credentials.envVars 請補上你從 shell 匯出的 token 名稱。filesystem.allowWrite 放 uv 的快取（沙箱預設只能寫入工作目錄與 temp）。",
+  "_comment": "OS 沙箱設定：install_user.py 只在 macOS / Linux（含 WSL2）合併進 ~/.claude/settings.json；原生 Windows 沒有沙箱，failIfUnavailable 會讓 Claude Code 無法啟動，所以不寫入。--no-sandbox 可略過。純量值以本檔為準，清單取聯集。credentials.envVars 請補上你從 shell 匯出的 token 名稱。filesystem.allowWrite 放 uv 的快取與 uv 管理的 Python（沙箱預設只能寫入工作目錄與 temp）；githubusercontent 是 uv 下載 Python 時 GitHub releases 的轉址目標。Linux 缺 bwrap / socat 或 WSL1 時不寫入。",
   "sandbox": {
     "enabled": true,
     "autoAllowBashIfSandboxed": false,
     "allowUnsandboxedCommands": false,
     "failIfUnavailable": true,
     "filesystem": {
-      "allowWrite": ["~/.cache/uv"]
+      "allowWrite": ["~/.cache/uv", "~/.local/share/uv"]
     },
     "network": {
-      "allowedDomains": ["pypi.org", "files.pythonhosted.org", "github.com", "api.github.com"]
+      "allowedDomains": [
+        "pypi.org",
+        "files.pythonhosted.org",
+        "github.com",
+        "api.github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com"
+      ]
     },
     "credentials": {
       "envVars": [
