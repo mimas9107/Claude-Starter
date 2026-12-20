@@ -5,10 +5,7 @@
   需要時設環境變數 CLAUDE_STARTER_STOP_CHECK=1（可寫在 .claude/settings.local.json 的 env）
 - check.sh 失敗：exit 2，把輸出的最後一段交給 Claude 修正；同一個 session 連續失敗超過
   MAX_TRIES 次就放行並以 systemMessage 提醒，避免無限循環
-- check.sh 不存在：exit 2，要求回報 BLOCKED；同樣計入失敗次數
-- 計數檔寫不進去時直接放行（沒有計數就無法保證會停）
-- tests/acceptance/ 有未 commit 的變更 = 驗收測試等待使用者審閱（/plan-feature 第 7 步），
-  此時設 CLAUDE_STARTER_SKIP_ACCEPTANCE=1 執行 check.sh，由 check.sh 排除驗收測試
+- check.sh 不存在：exit 2，要求回報 BLOCKED
 - 以 run_hook.sh soft 啟動：hook 本身出錯時放行，真正的防線是 CI
 - 只用標準庫，Python 3.9+
 """
@@ -62,33 +59,12 @@ def read_tries(path: Path) -> int:
         return 0
 
 
-def acceptance_pending(root: Path) -> bool:
-    """tests/acceptance/ 有未 commit 的變更（含未追蹤）。沒有 git 或不是 repo 時視為沒有。"""
-    try:
-        r = subprocess.run(
-            ["git", "--no-optional-locks", "status", "--porcelain", "--", "tests/acceptance"],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            timeout=10,
-            stdin=subprocess.DEVNULL,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return r.returncode == 0 and bool(r.stdout.strip())
-
-
-def run_check(root: Path, script: Path, skip_acceptance: bool = False):
+def run_check(root: Path, script: Path):
     """回傳 (是否通過, 輸出的最後一段)。"""
-    env = dict(os.environ)
-    if skip_acceptance:
-        env["CLAUDE_STARTER_SKIP_ACCEPTANCE"] = "1"
     try:
         r = subprocess.run(
             ["sh", str(script)],
             cwd=root,
-            env=env,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -111,19 +87,21 @@ def main() -> int:
     data = read_input()
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or ".")
     script = root / "scripts" / "check.sh"
+    if not script.is_file():
+        print(
+            "scripts/check.sh 不存在，無法確認 Quality Gate。請回報 BLOCKED 並說明原因。",
+            file=sys.stderr,
+        )
+        return 2
+
     tries = tries_file(data.get("session_id"))
-    if script.is_file():
-        pending = acceptance_pending(root)
-        ok, log = run_check(root, script, skip_acceptance=pending)
-        if ok:
-            try:
-                tries.unlink()
-            except OSError:
-                pass
-            return 0
-        reason = f"scripts/check.sh 失敗：\n{log}"
-    else:
-        reason = "scripts/check.sh 不存在，無法確認 Quality Gate。請回報 BLOCKED 並說明原因。"
+    ok, log = run_check(root, script)
+    if ok:
+        try:
+            tries.unlink()
+        except OSError:
+            pass
+        return 0
 
     count = read_tries(tries) + 1
     if count > MAX_TRIES:
@@ -137,10 +115,8 @@ def main() -> int:
     try:
         tries.write_text(str(count), encoding="utf-8")
     except OSError:
-        message = "Stop hook 無法記錄失敗次數，已放行停止；合併前請重跑 scripts/check.sh。"
-        print(json.dumps({"systemMessage": message}, ensure_ascii=False))
-        return 0
-    print(f"（第 {count}/{MAX_TRIES} 次）{reason}", file=sys.stderr)
+        pass
+    print(f"scripts/check.sh 失敗（第 {count}/{MAX_TRIES} 次）：\n{log}", file=sys.stderr)
     print(
         "請修正後再結束。若是檢查本身有誤或缺少工具，不要繞過或修改檢查，回報 BLOCKED 並說明原因。",
         file=sys.stderr,

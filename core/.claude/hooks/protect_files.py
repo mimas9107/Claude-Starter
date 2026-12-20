@@ -97,10 +97,7 @@ def _is_enforcement_rel(rel: str) -> bool:
 def is_enforcement(path: str, project_dir: str = "", cwd: str = "") -> bool:
     """path 是否為強制層檔案。只在確定位於專案根目錄內時才以相對路徑比對，其餘情況比對任一結尾。"""
     raw = path.replace("\\", "/")
-    if raw.startswith("~"):
-        raw = os.path.expanduser(raw).replace("\\", "/")
-    # 展開失敗（例如 ~user 不存在）仍以 ~ 開頭：不知道實際位置，視為根目錄外，比對任一結尾
-    absolute = raw.startswith(("/", "~")) or DRIVE.match(raw.lower()) is not None
+    absolute = raw.startswith("/") or DRIVE.match(raw.lower()) is not None
     base = cwd or project_dir
     full = _norm(raw if absolute or not base else base.rstrip("/\\") + "/" + raw)
     root = project_dir or cwd

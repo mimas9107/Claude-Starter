@@ -110,8 +110,7 @@ push 到 main 的繞過，真正的防線是 GitHub 端的 branch protection（�
 - Claude 要停下時執行 `scripts/check.sh`（Quality Gate 唯一入口，與 verifier、CI 相同）；失敗時 exit 2，輸出的最後 8000 字元交給 Claude 修正
 - 預設只在雲端 session（`CLAUDE_CODE_REMOTE=true`）執行；本機要啟用時在 `.claude/settings.local.json` 加 `"env": {"CLAUDE_STARTER_STOP_CHECK": "1"}`（見 `settings.local.json.example`）
 - 同一個 session 連續失敗超過 3 次就放行，並以 `systemMessage` 提醒合併前重跑，避免無限循環；次數記在系統 temp 目錄
-- `scripts/check.sh` 不存在時 exit 2，要求回報 BLOCKED，同樣計入失敗次數；計數檔寫不進去時直接放行並提醒（沒有計數就無法保證會停）；執行逾時 540 秒（hook timeout 600 秒）
-- `tests/acceptance/` 有未 commit 的變更（`/plan-feature` 第 7 步等待使用者審閱）時，以 `CLAUDE_STARTER_SKIP_ACCEPTANCE=1` 執行 check.sh，由 check.sh 排除驗收測試（python-fastapi：`pytest -m "not acceptance"`），讓 Claude 能停下等審閱；commit 之後照常全跑，CI 與 verifier 一律全跑
+- `scripts/check.sh` 不存在時 exit 2，要求回報 BLOCKED；執行逾時 540 秒（hook timeout 600 秒）
 - 限制：只檢查 Claude 停下的時機；Claude 仍可在 Bash 中改動檢查以外的狀態，合併前的強制檢查由 CI 負責
 
 ## 可選 hooks（預設不啟用）
