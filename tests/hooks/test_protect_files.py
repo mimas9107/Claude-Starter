@@ -164,3 +164,15 @@ def test_enforcement_template_paths_inside_project_allowed(rel):
 def test_enforcement_outside_project_blocked(path):
     """專案根目錄外無法判斷是否為模板，往多擋的方向處理。"""
     assert call_in("Write", path, "/work/proj").returncode == 2
+
+
+def test_enforcement_tilde_path_blocked(tmp_path):
+    """~ 開頭的路徑先展開；不能被接在 cwd 後面變成根目錄內的「非強制層」路徑。"""
+    home = tmp_path / "home"
+    project = home / "proj"
+    project.mkdir(parents=True)
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(project), HOME=str(home), USERPROFILE=str(home))
+    for path in ("~/proj/.claude/settings.json", "~nobody-xyz/proj/.claude/settings.json"):
+        payload = {"tool_name": "Write", "tool_input": {"file_path": path}, "cwd": str(project)}
+        r = run_hook(HOOK, payload, env=env)
+        assert r.returncode == 2, path

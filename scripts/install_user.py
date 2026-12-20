@@ -29,6 +29,7 @@ import datetime as dt
 import difflib
 import json
 import os
+import platform as _platform
 import shutil
 import sys
 from pathlib import Path
@@ -93,9 +94,34 @@ def merge_auto_mode(result: dict, managed: dict):
             auto.setdefault(key, value)
 
 
+SANDBOX_LINUX_TOOLS = ("bwrap", "socat")
+
+
+def sandbox_unavailable_reason(platform=None):
+    """沙箱無法使用的原因；可以使用時回傳 None。
+
+    failIfUnavailable 會讓不支援的環境連 Claude Code 都啟動不了（SessionStart 的 check_env.py 也不會執行），
+    所以在部署前就檢查：原生 Windows、WSL1、Linux 缺少 bubblewrap / socat 都不寫入。
+    """
+    platform = platform or sys.platform
+    if not platform.startswith(SANDBOX_PLATFORMS):
+        return "原生 Windows 無沙箱；需要隔離時建議改用 WSL2"
+    if platform.startswith("linux"):
+        release = _platform.release().lower()
+        if "microsoft" in release and "wsl2" not in release:
+            return "WSL1 不支援沙箱；請改用 WSL2"
+        missing = [tool for tool in SANDBOX_LINUX_TOOLS if shutil.which(tool) is None]
+        if missing:
+            return (
+                f"找不到 {'、'.join(missing)}，沙箱無法啟用"
+                "（Debian / Ubuntu：sudo apt-get install bubblewrap socat），安裝後重新執行 install"
+            )
+    return None
+
+
 def sandbox_supported(platform=None) -> bool:
-    """原生 Windows 沒有沙箱；macOS 用 Seatbelt，Linux / WSL2 用 bubblewrap。"""
-    return (platform or sys.platform).startswith(SANDBOX_PLATFORMS)
+    """macOS 用 Seatbelt；Linux / WSL2 用 bubblewrap（需 bwrap 與 socat）；原生 Windows、WSL1 沒有沙箱。"""
+    return sandbox_unavailable_reason(platform) is None
 
 
 def _merge_deep(current: dict, managed: dict):
@@ -305,10 +331,11 @@ def main(argv=None) -> int:
         print(f"找不到 workspace 資料夾：{workspace}", file=sys.stderr)
         return 1
 
-    sandbox = not args.no_sandbox and sandbox_supported()
+    reason = None if args.no_sandbox else sandbox_unavailable_reason()
+    sandbox = not args.no_sandbox and reason is None
     print(f"claude_home：{home}\nPython：{posix(python)}")
-    if not args.no_sandbox and not sandbox:
-        print("原生 Windows 無沙箱，略過 settings.sandbox.json；需要隔離時建議改用 WSL2")
+    if reason:
+        print(f"略過 settings.sandbox.json：{reason}")
     if workspace:
         print(f"workspace：{Path(workspace).resolve()}")
     changes = planned_changes(python, home, workspace, sandbox)

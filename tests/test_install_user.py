@@ -33,6 +33,13 @@ def fake_user_home(tmp_path, monkeypatch):
     return user_home
 
 
+@pytest.fixture(autouse=True)
+def linux_sandbox_tools(monkeypatch):
+    """Linux 測試假設已安裝 bwrap / socat、不是 WSL1；個別測試再覆寫。"""
+    monkeypatch.setattr(iu.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(iu._platform, "release", lambda: "6.8.0-generic")
+
+
 @pytest.fixture
 def home(tmp_path):
     h = tmp_path / ".claude"
@@ -304,3 +311,39 @@ def test_sandbox_file_shape():
     assert SANDBOX["autoAllowBashIfSandboxed"] is False
     assert all(e["mode"] == "deny" for e in SANDBOX["credentials"]["envVars"])
     assert "excludedCommands" not in SANDBOX  # 不把 docker 等整個放到沙箱外
+
+
+@pytest.mark.parametrize(
+    "release,which,expected",
+    [
+        ("5.15.0-microsoft-standard-WSL2", "ok", None),
+        ("4.4.0-19041-Microsoft", "ok", "WSL1"),
+        ("6.8.0-generic", "no-bwrap", "bwrap"),
+        ("6.8.0-generic", "no-socat", "socat"),
+    ],
+)
+def test_linux_sandbox_prerequisites(monkeypatch, release, which, expected):
+    missing = {"ok": None, "no-bwrap": "bwrap", "no-socat": "socat"}[which]
+    monkeypatch.setattr(iu._platform, "release", lambda: release)
+    monkeypatch.setattr(
+        iu.shutil, "which", lambda name: None if name == missing else f"/usr/bin/{name}"
+    )
+    reason = iu.sandbox_unavailable_reason("linux")
+    if expected is None:
+        assert reason is None
+    else:
+        assert expected in reason
+
+
+def test_linux_without_bwrap_skips_sandbox(home, monkeypatch, capsys):
+    """failIfUnavailable 會讓 Claude Code 起不來，缺 bwrap 時不寫入沙箱設定。"""
+    monkeypatch.setattr(iu.sys, "platform", "linux")
+    monkeypatch.setattr(iu.shutil, "which", lambda name: None)
+    assert run(home) == 0
+    assert "sandbox" not in settings(home)
+    assert "bwrap" in capsys.readouterr().out
+
+
+def test_sandbox_allows_uv_python_downloads():
+    assert "~/.local/share/uv" in SANDBOX["filesystem"]["allowWrite"]
+    assert "release-assets.githubusercontent.com" in SANDBOX["network"]["allowedDomains"]
